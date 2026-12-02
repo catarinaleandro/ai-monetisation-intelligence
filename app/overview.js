@@ -33,14 +33,17 @@ function Metric({ label, value, previous, format, points = false, lowerIsBetter 
 
 function EconomicsChart({ months, month, selectMonth }) {
   const peak = Math.max(1, ...months.flatMap(row => [row.revenue, row.servingCost]));
-  const step = Math.max(1, Math.ceil(peak / 5 / 1000) * 1000);
+  const targetStep = peak / 5;
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, targetStep)));
+  const multiple = [1, 2, 2.5, 5, 10].find(value => value * magnitude >= targetStep);
+  const step = multiple * magnitude;
   const scale = step * 5;
   const ticks = Array.from({ length: 6 }, (_, index) => scale - index * step);
 
   return (
     <section className="panel chart-panel" aria-labelledby="economics">
       <div className="chart-header">
-        <div><h2 id="economics">Revenue and serving cost</h2><p>Monthly estimates in USD</p></div>
+        <div><h2 id="economics">Subscription economics</h2><p>Monthly estimates in USD. Select a month to drill in.</p></div>
         <div className="legend"><span><i className="revenue" />Revenue</span><span><i className="cost" />Serving cost</span></div>
       </div>
       <div className="plot">
@@ -70,23 +73,59 @@ function PlanTable({ current }) {
   return (
     <section className="panel plan-panel" aria-labelledby="plans">
       <div className="section-heading"><h2 id="plans">Plan performance</h2><p>{monthName.format(new Date(current.month))} · Synthetic data</p></div>
-      <div className="table-scroll" role="region" aria-label="Plan performance table" tabIndex={0}>
-        <table>
-          <thead><tr>
-            <th scope="col">Plan</th><th scope="col">Active AI users</th><th scope="col">Est. revenue</th>
-            <th scope="col">Est. serving cost</th><th scope="col">Contribution</th><th scope="col">Allowance encounters</th>
+      <div className="table-wrap">
+        <table role="table">
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader">Plan</th><th scope="col" role="columnheader">Active AI users</th><th scope="col" role="columnheader">Est. revenue</th>
+            <th scope="col" role="columnheader">Est. serving cost</th><th scope="col" role="columnheader">Contribution</th><th scope="col" role="columnheader">Allowance encounters</th>
           </tr></thead>
-          <tbody>{current.plans.map(plan => (
-            <tr key={plan.id}>
-              <th scope="row"><span className="plan-name">{plan.name}</span></th>
-              <td>{count.format(plan.activeUsers)}</td><td>{usd.format(plan.revenue)}</td>
-              <td>{usd.format(plan.servingCost)}</td>
-              <td className={plan.contribution < 0 ? "watch" : ""}>{usd.format(plan.contribution)}</td>
-              <td>{count.format(plan.allowanceEncounters)}</td>
+          <tbody role="rowgroup">{current.plans.map(plan => (
+            <tr key={plan.id} role="row">
+              <th scope="row" role="rowheader"><span className="plan-name">{plan.name}</span></th>
+              <td role="cell" data-label="Active AI users">{count.format(plan.activeUsers)}</td>
+              <td role="cell" data-label="Est. revenue">{usd.format(plan.revenue)}</td>
+              <td role="cell" data-label="Est. serving cost">{usd.format(plan.servingCost)}</td>
+              <td role="cell" data-label="Contribution" className={plan.contribution < 0 ? "watch" : ""}>{usd.format(plan.contribution)}</td>
+              <td role="cell" data-label="Allowance encounters">{count.format(plan.allowanceEncounters)}</td>
             </tr>
           ))}</tbody>
         </table>
       </div>
+    </section>
+  );
+}
+
+function MonthlyBrief({ current, prior }) {
+  const costLeader = current.plans.reduce((leader, plan) =>
+    !leader || plan.servingCost > leader.servingCost ? plan : leader, null);
+  const costShare = costLeader && current.servingCost > 0
+    ? Math.round(100 * costLeader.servingCost / current.servingCost)
+    : null;
+  const contributionDelta = change(current.contribution, prior?.contribution, false);
+  const roundedDelta = contributionDelta === null ? null : Number(contributionDelta.toFixed(1));
+
+  return (
+    <section className="signals" aria-labelledby="signals">
+      <div className="brief-header">
+        <p className="eyebrow">{monthName.format(new Date(current.month))}</p>
+        <h2 id="signals">Monthly brief</h2>
+      </div>
+      <p className="brief-copy">{costShare === null
+        ? "Serving cost share is unavailable for this month."
+        : <><strong>{costLeader.name}</strong> accounted for <strong>{costShare}%</strong> of estimated AI serving cost.</>}</p>
+      <dl>
+        <div>
+          <dt>Simplified contribution</dt>
+          <dd>
+            {usd.format(current.contribution)}
+            {roundedDelta !== null && <small className="brief-delta">
+              {roundedDelta > 0 ? "+" : ""}{roundedDelta.toFixed(1)}% vs prior month
+            </small>}
+          </dd>
+        </div>
+        <div><dt>AI requests</dt><dd>{count.format(current.requests)}</dd></div>
+        <div><dt>Allowance encounters</dt><dd>{count.format(current.allowanceEncounters)}</dd></div>
+      </dl>
     </section>
   );
 }
@@ -113,15 +152,7 @@ export default function Overview({ months }) {
       </section>
       <div className="analysis">
         <EconomicsChart months={months} month={month} selectMonth={setMonth} />
-        <section className="panel signals" aria-labelledby="signals">
-          <h2 id="signals">Usage and contribution</h2>
-          <p>{monthName.format(new Date(month))}</p>
-          <dl>
-            <div><dt>AI requests</dt><dd title={count.format(current.requests)}>{compact.format(current.requests)}</dd></div>
-            <div><dt>Allowance encounters</dt><dd>{count.format(current.allowanceEncounters)}</dd></div>
-            <div><dt>Simplified contribution</dt><dd>{usd.format(current.contribution)}</dd></div>
-          </dl>
-        </section>
+        <MonthlyBrief current={current} prior={prior} />
       </div>
       <PlanTable current={current} />
       <details className="definitions">

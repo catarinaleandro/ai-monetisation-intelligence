@@ -15,7 +15,7 @@ export default async function Home() {
       <main className="shell">
         <section className="intro" aria-labelledby="title">
           <h1 id="title">Executive overview</h1>
-          <p>Subscription economics and AI usage for a fictional product.</p>
+          <p>Track what subscribers pay, what AI costs to serve, and what’s left over.</p>
         </section>
         {months?.length ? <Overview months={months} /> : (
           <section className="panel unavailable">
@@ -24,7 +24,7 @@ export default async function Home() {
             <a href="/">Reload overview</a>
           </section>
         )}
-        <footer>Synthetic dataset · Fictional product · USD</footer>
+        <footer><span>Synthetic data for a fictional subscription product</span><span>Amounts in USD</span></footer>
       </main>
     </>
   );
