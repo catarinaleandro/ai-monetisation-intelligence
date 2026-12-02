@@ -269,3 +269,22 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
 .ask-turn-user p { max-width: 88%; padding: 8px 12px; border-radius: 15px 15px 4px 15px; background: var(--ice); }
 .ask-turn-assistant { align-items: flex-start; padding-right: 12px; }
 .ask-log:not(:empty) { display: grid; gap: 14px; margin-top: 14px; max-height: 270px; overflow-y: auto; }
+
+.workflow { margin-top: 30px; padding-bottom: 18px; border-block: 2px solid var(--ink); }
+.workflow h3 { margin: 0; font-size: 17px; line-height: 1.25; }
+.workflow .workflow-rule { margin: 0 0 12px; color: var(--ink); }
+.workflow-rule strong { margin-right: 8px; }
+.workflow-proposal { padding: 15px; border: var(--rule); border-left: 3px solid var(--blue); background: var(--white); }
+.workflow-proposal-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; justify-content: space-between; }
+.workflow-status { padding: 2px 8px; border: 1px solid var(--blue); color: var(--blue); font-size: 12px; text-transform: capitalize; }
+.workflow-draft { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workflow-review { margin-top: 14px; }
+.workflow-review label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.workflow-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.workflow-controls input { width: min(100%, 260px); min-width: 0; padding: 7px 9px; border: var(--rule); color: var(--ink); background: var(--paper); font: inherit; }
+.workflow button { min-height: 38px; padding: 6px 12px; border: 1px solid var(--blue); color: var(--white); background: var(--blue); cursor: pointer; font-weight: 700; }
+.workflow .workflow-secondary { color: var(--blue); background: var(--white); }
+.workflow button:disabled { opacity: .65; cursor: progress; }
+.workflow-records { display: grid; gap: 16px; margin-top: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.workflow-record { padding-block: 9px; margin-top: 6px; border-top: var(--rule); overflow-wrap: anywhere; }
+.workflow-record p:first-child { margin-top: 0; color: var(--ink); }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import AskData from "./ask-data";
+import WorkflowCard from "./workflow";
 import MarginExplanation from "./margin-explanation";
 import { marginChange, previousMonth, reportByMonth, segmentLabel } from "../lib/dashboard";
 
@@ -181,6 +182,7 @@ export default function Overview({ rows }) {
         </div>
         <PlanTable current={current} />
       </> : <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
+      <WorkflowCard key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} current={current} />
       {current && <AskData filters={{ month, plan, segment }} />}
       <details className="definitions">
         <summary>Metric definitions and data source</summary>

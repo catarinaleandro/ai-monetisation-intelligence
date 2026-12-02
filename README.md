@@ -29,3 +29,9 @@ Set `GEMINI_API_KEY` as a server-side environment variable in Vercel, or in `.en
 ## Ask your data
 
 The chat uses seven synthetic monthly KPIs for the selected plan and segment. It sends the latest question and up to three prior messages alongside the Supabase aggregates. Suggested questions fill the input for review. Configure the server-side `GROQ_API_KEY` to use Groq `openai/gpt-oss-20b`. When it is absent, the chat uses the existing server-side `GEMINI_API_KEY`.
+
+## AI suggestions
+
+The dashboard checks the selected month and filters when it loads. A contribution margin below 67% can generate a proposed investigation task or data issue. Groq is used when configured, with Gemini as the alternative. A proposal is saved for its reporting scope. Only a reviewer decision of Approve creates an inbox item. Rejections and approvals are saved with the reviewer-entered name and timestamp. Inbox and review records are scoped to an HttpOnly browser session.
+
+For a new environment, apply the workflow migration, generate a random 32-byte hex key, configure it as the server-only `DASHBOARD_WORKFLOW_KEY`, and set the SHA-256 hex digest of that key in the private `dashboard_workflow.server_key` singleton row. Existing source figures are read through the existing aggregate endpoint.
