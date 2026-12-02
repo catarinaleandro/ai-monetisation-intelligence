@@ -32,6 +32,6 @@ The chat uses seven synthetic monthly KPIs for the selected plan and segment. It
 
 ## AI suggestions
 
-The dashboard checks the selected month and filters when it loads. A contribution margin below 67% can generate a proposed investigation task or data issue. Groq is used when configured, with Gemini as the alternative. A proposal is saved for its reporting scope. Only a reviewer decision of Approve creates an inbox item. Rejections and approvals are saved with the reviewer-entered name and timestamp. Inbox and review records are scoped to an HttpOnly browser session.
+The dashboard checks the selected month and filters when it loads. A drop of more than 10% in monthly active AI users versus the prior calendar month, using the same plan and segment, can generate a proposed investigation task or data issue. The check skips missing months and zero prior-month counts. Groq is used when configured, with Gemini as the alternative. A proposal is saved for its reporting scope. Only a reviewer decision of Approve creates an inbox item. Rejections and approvals are saved with the reviewer-entered name and timestamp. Inbox and review records are scoped to an HttpOnly browser session.
 
 For a new environment, apply the workflow migration, generate a random 32-byte hex key, configure it as the server-only `DASHBOARD_WORKFLOW_KEY`, and set the SHA-256 hex digest of that key in the private `dashboard_workflow.server_key` singleton row. Existing source figures are read through the existing aggregate endpoint.

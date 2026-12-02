@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { actionLabels, destinations, marginThreshold, type Decision, type Workflow } from "../lib/workflow";
+import { actionLabels, destinations, activeUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
 
 type Filters = { month: string; plan: string; segment: string };
-type State = Workflow & { triggered?: boolean };
+type State = Workflow & { comparison?: ActiveUserComparison };
 
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const count = new Intl.NumberFormat("en-US");
+const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
 const dateTime = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York",
 });
@@ -21,10 +22,7 @@ async function workflow(payload: object, signal?: AbortSignal): Promise<State> {
   return data;
 }
 
-export default function WorkflowCard({ filters, current }: {
-  filters: Filters;
-  current?: { margin: number | null; revenue: number; servingCost: number };
-}) {
+export default function WorkflowCard({ filters }: { filters: Filters }) {
   const [state, setState] = useState<State | null>(null);
   const [reviewer, setReviewer] = useState("");
   const [working, setWorking] = useState(false);
@@ -32,6 +30,7 @@ export default function WorkflowCard({ filters, current }: {
   const [retry, setRetry] = useState(0);
   const { month, plan, segment } = filters;
   const proposal = state?.proposal;
+  const comparison = state?.comparison;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,7 +52,7 @@ export default function WorkflowCard({ filters, current }: {
     setError("");
     try {
       const result = await workflow({ operation: "decide", id: proposal.id, decision, reviewer });
-      setState({ ...result, triggered: state?.triggered });
+      setState({ ...result, comparison });
     } catch (err) {
       setError(err instanceof Error ? err.message : "The decision could not be saved.");
     } finally {
@@ -67,20 +66,20 @@ export default function WorkflowCard({ filters, current }: {
         <div><h2 id="workflow-title">AI suggestions</h2>
           <p>Review the suggestion before creating a task or opening a data issue.</p></div>
       </div>
-      <p className="workflow-rule"><strong>Review rule</strong> Contribution margin below {marginThreshold}%</p>
+      <p className="workflow-rule"><strong>Review rule</strong> Monthly active AI users drop more than {activeUserDropThresholdPct}% vs prior month</p>
 
-      {!state && !error && <p role="status">Checking the margin and looking for suggestions…</p>}
-      {state && !state.triggered && <p role="status">{current?.margin == null
-        ? "A margin check requires positive revenue and a matching reporting period."
-        : "The margin is at or above the review threshold."}</p>}
+      {!state && !error && <p role="status">Checking monthly active AI users…</p>}
+      {state && !comparison?.triggered && <p role="status">{comparison == null
+        ? "A comparison needs data for both months and a positive prior-month user count."
+        : `Monthly active AI users did not drop more than ${activeUserDropThresholdPct}%.`}</p>}
       {proposal && <div className="workflow-proposal" aria-labelledby="proposal-title">
         <div className="workflow-proposal-header">
           <h3 id="proposal-title">{proposal.title}</h3>
           <span className="workflow-status">{proposal.status === "pending" ? "Pending approval" : proposal.status}</span>
         </div>
-        {current?.margin != null && <p>
-          Contribution margin was <strong>{current.margin.toFixed(2)}%</strong> against the {marginThreshold}% threshold.
-          Estimated revenue was {currency.format(current.revenue)} and serving cost was {currency.format(current.servingCost)}.
+        {comparison && <p>
+          Monthly active AI users fell from {count.format(comparison.previous)} to {count.format(comparison.current)},
+          a drop of <strong>{percent.format(comparison.dropPct)}%</strong> ({count.format(comparison.usersLost)} fewer users).
         </p>}
         <p><strong>{actionLabels[proposal.action]}</strong> · {destinations[proposal.action]}</p>
         <p className="workflow-draft">{proposal.draft}</p>

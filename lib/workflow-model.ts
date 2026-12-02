@@ -1,10 +1,10 @@
 import { actionLabels, type Action } from "./workflow";
 
 const instruction = [
-  "You review synthetic subscription economics. Use only the supplied figures.",
+  "You review a drop in monthly active AI users in a synthetic subscription product. Use only the supplied figures and respect the selected filters.",
   "Choose exactly one supplied action. Use task to investigate a business change, or data_issue to check a suspected measurement problem.",
   "Return a JSON object with action (task or data_issue), title (at most 100 characters), and draft (at most 600 characters).",
-  "Write a short actionable draft with an investigation step. Do not infer an unproven cause or propose changing the source figures.",
+  "Include the current and previous active-user counts and the percentage drop. For a task, suggest checking which plans or segments within scope account for the drop. For a data issue, distinguish a suspected coverage problem from a confirmed one. Do not infer an unproven cause or propose changing the source figures.",
 ].join(" ");
 
 export async function proposeAction(evidence: object) {

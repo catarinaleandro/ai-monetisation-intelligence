@@ -1,4 +1,19 @@
-export const marginThreshold = 67;
+export const activeUserDropThresholdPct = 10;
+
+export function compareActiveUsers(current: number | undefined, previous: number | undefined) {
+  if (current == null || previous == null || previous <= 0) return null;
+
+  const usersLost = previous - current;
+  return {
+    current,
+    previous,
+    usersLost,
+    dropPct: (100 * usersLost) / previous,
+    triggered: 100 * usersLost > activeUserDropThresholdPct * previous,
+  };
+}
+
+export type ActiveUserComparison = ReturnType<typeof compareActiveUsers>;
 
 export const actionLabels = {
   task: "Create an investigation task",
