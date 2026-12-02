@@ -2,7 +2,7 @@
 
 A Next.js executive dashboard for a fictional AI subscription product. The Supabase dataset is entirely synthetic.
 
-The overview shows estimated subscription revenue, serving cost, simplified contribution, monthly active AI users, usage and allowance encounters. The reporting-month selector updates the metrics and plan breakdown. The revenue and cost chart also acts as a month selector.
+The overview shows estimated subscription revenue, serving cost, simplified contribution, monthly active AI users, usage and allowance encounters. The month, subscription plan and customer segment selectors update the metrics and plan breakdown. The revenue and cost chart also acts as a month selector.
 
 ## Run locally
 
@@ -16,8 +16,12 @@ Run `npm run build` to check the production build.
 
 ## Data and deployment
 
-The existing Supabase project is `itnudfmbpehxglufpqib`. The dashboard reads `public.ai_monetisation_overview()` via the Supabase Data API. This function uses the existing `analytics.monthly_plan_metrics` view and returns monthly aggregates only. It checks that the input records are flagged as synthetic. The original tables, data and views remain intact.
+The existing Supabase project is `itnudfmbpehxglufpqib`. The dashboard reads `public.ai_monetisation_dashboard()` via the Supabase Data API. The function uses the existing `analytics.customer_monthly_metrics` view and returns only month, plan and segment aggregates. It checks that the input records are flagged as synthetic. The original tables, data and views remain intact.
 
-The included migration records the function already deployed to this project. A separate development database needs the source tables and views before applying this migration.
+The included migrations record the functions already deployed to this project. A separate development database needs the source tables and views before applying this migration.
 
 Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel. The application reads them server-side and revalidates the overview every five minutes. The production deployment uses the Next.js framework preset.
+
+## AI explanation
+
+Set `GEMINI_API_KEY` as a server-side environment variable in Vercel, or in `.env.local` for local development. The contribution margin card sends only the selected filters to the server. The server calculates both periods from Supabase aggregates and asks Gemini 3.1 Flash-Lite to explain them. An undefined margin or an absent previous month is passed as null. The key stays on the server.

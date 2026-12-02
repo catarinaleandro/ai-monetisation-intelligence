@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import MarginExplanation from "./margin-explanation";
+import { marginChange, previousMonth, reportByMonth, segmentLabel } from "../lib/dashboard";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const count = new Intl.NumberFormat("en-US");
@@ -9,11 +11,12 @@ const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numer
 const monthShort = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
 function change(current, prior, points) {
-  if (prior == null || current == null || (!points && prior === 0)) return null;
-  return points ? current - prior : 100 * (current - prior) / Math.abs(prior);
+  if (points) return marginChange(current, prior);
+  if (prior == null || current == null || prior === 0) return null;
+  return 100 * (current - prior) / Math.abs(prior);
 }
 
-function Metric({ label, value, previous, format, points = false, lowerIsBetter = false }) {
+function Metric({ label, value, previous, format, points = false, lowerIsBetter = false, children }) {
   const delta = change(value, previous, points);
   const rounded = delta === null ? null : Number(delta.toFixed(1));
   const tone = rounded === null || rounded === 0 ? "" : (rounded > 0) !== lowerIsBetter ? "good" : "watch";
@@ -23,10 +26,11 @@ function Metric({ label, value, previous, format, points = false, lowerIsBetter 
       <h2>{label}</h2>
       <div className="metric-value">{value == null ? "—" : format(value)}</div>
       <p className="comparison">
-        {rounded === null ? "No monthly comparison" : <>
+        {value == null && points ? "Margin requires positive revenue" : rounded === null ? "No monthly comparison" : <>
           <span className={tone}>{rounded > 0 ? "+" : ""}{rounded.toFixed(1)}{points ? " pp" : "%"}</span> vs prior month
         </>}
       </p>
+      {children}
     </article>
   );
 }
@@ -130,31 +134,52 @@ function MonthlyBrief({ current, prior }) {
   );
 }
 
-export default function Overview({ months }) {
-  const [month, setMonth] = useState(months.at(-1).month);
-  const index = months.findIndex(row => row.month === month);
-  const current = months[index];
-  const prior = months[index - 1];
+export default function Overview({ rows }) {
+  const { reportingMonths, plans, segments } = useMemo(() => ({
+    reportingMonths: [...new Set(rows.map(row => row.month))].sort(),
+    plans: [...new Map(rows.map(row => [row.planId, row.planName]))],
+    segments: [...new Set(rows.map(row => row.segment))].sort(),
+  }), [rows]);
+  const [month, setMonth] = useState(reportingMonths.at(-1));
+  const [plan, setPlan] = useState("");
+  const [segment, setSegment] = useState("");
+  const months = useMemo(() => reportByMonth(rows, plan, segment), [rows, plan, segment]);
+  const current = months.find(row => row.month === month);
+  const prior = months.find(row => row.month === previousMonth(month));
 
   return (
     <>
       <div className="period">
-        <p><strong>Dataset window</strong> <span>{monthName.format(new Date(months[0].month))} – {monthName.format(new Date(months.at(-1).month))}</span></p>
-        <label>Reporting month <select value={month} onChange={event => setMonth(event.target.value)}>
-          {[...months].reverse().map(row => <option key={row.month} value={row.month}>{monthName.format(new Date(row.month))}</option>)}
-        </select></label>
+        <p><strong>Dataset window</strong> <span>{monthName.format(new Date(reportingMonths[0]))} – {monthName.format(new Date(reportingMonths.at(-1)))}</span></p>
+        <div className="filters">
+          <label>Reporting month <select value={month} onChange={event => setMonth(event.target.value)}>
+            {[...reportingMonths].reverse().map(value => <option key={value} value={value}>{monthName.format(new Date(value))}</option>)}
+          </select></label>
+          <label>Subscription plan <select value={plan} onChange={event => setPlan(event.target.value)}>
+            <option value="">All plans</option>
+            {plans.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select></label>
+          <label>Customer segment <select value={segment} onChange={event => setSegment(event.target.value)}>
+            <option value="">All segments</option>
+            {segments.map(value => <option key={value} value={value}>{segmentLabel(value)}</option>)}
+          </select></label>
+        </div>
       </div>
-      <section className="metrics" aria-label="Key metrics">
-        <Metric label="Est. subscription revenue" value={current.revenue} previous={prior?.revenue} format={usd.format} />
-        <Metric label="Est. AI serving cost" value={current.servingCost} previous={prior?.servingCost} format={usd.format} lowerIsBetter />
-        <Metric label="Contribution margin" value={current.margin} previous={prior?.margin} format={value => value.toFixed(2) + "%"} points />
-        <Metric label="Monthly active AI users" value={current.activeUsers} previous={prior?.activeUsers} format={count.format} />
-      </section>
-      <div className="analysis">
-        <EconomicsChart months={months} month={month} selectMonth={setMonth} />
-        <MonthlyBrief current={current} prior={prior} />
-      </div>
-      <PlanTable current={current} />
+      {current ? <>
+        <section className="metrics" aria-label="Key metrics">
+          <Metric label="Est. subscription revenue" value={current.revenue} previous={prior?.revenue} format={usd.format} />
+          <Metric label="Est. AI serving cost" value={current.servingCost} previous={prior?.servingCost} format={usd.format} lowerIsBetter />
+          <Metric label="Contribution margin (%)" value={current.margin} previous={prior?.margin} format={value => value.toFixed(2) + "%"} points>
+            <MarginExplanation key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} />
+          </Metric>
+          <Metric label="Monthly active AI users" value={current.activeUsers} previous={prior?.activeUsers} format={count.format} />
+        </section>
+        <div className="analysis">
+          <EconomicsChart months={months} month={month} selectMonth={setMonth} />
+          <MonthlyBrief current={current} prior={prior} />
+        </div>
+        <PlanTable current={current} />
+      </> : <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
       <details className="definitions">
         <summary>Metric definitions and data source</summary>
         <dl>

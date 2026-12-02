@@ -144,3 +144,34 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
   .bar-pair { gap: 3px; }
   .definitions dl { grid-template-columns: 1fr; }
 }
+
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.explain { margin-top: 10px; }
+.explain-button {
+  min-height: 34px;
+  padding: 3px 9px;
+  border: 1px solid var(--blue);
+  background: var(--white);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.explain-button:hover { background: var(--ice); }
+.explain-button:disabled { cursor: progress; }
+.explain-card {
+  margin-top: 9px;
+  border-left: 2px solid var(--blue);
+  background: var(--ice);
+  padding: 9px 11px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.explain-card p + p { margin-top: 4px; white-space: pre-line; }
+.explain-message { margin-top: 6px; font-size: 13px; }
+.filter-empty { padding-block: 22px; color: var(--muted); }
+@media (max-width: 580px) {
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .filters label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .filters select { width: 100%; min-width: 0; }
+}

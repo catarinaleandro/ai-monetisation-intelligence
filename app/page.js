@@ -1,8 +1,8 @@
 import Overview from "./overview";
-import { getOverview } from "../lib/supabase";
+import { getDashboard } from "../lib/supabase";
 
 export default async function Home() {
-  const months = await getOverview();
+  const rows = await getDashboard();
 
   return (
     <>
@@ -17,10 +17,10 @@ export default async function Home() {
           <h1 id="title">Executive overview</h1>
           <p>Track what subscribers pay, what AI costs to serve, and what’s left over.</p>
         </section>
-        {months?.length ? <Overview months={months} /> : (
+        {rows?.length ? <Overview rows={rows} /> : (
           <section className="panel unavailable">
-            <h2>{months ? "No reporting months yet" : "Overview temporarily unavailable"}</h2>
-            <p>{months ? "The synthetic dataset returned no monthly results." : "The dashboard could not load the synthetic data from Supabase."}</p>
+            <h2>{rows ? "No reporting months yet" : "Overview temporarily unavailable"}</h2>
+            <p>{rows ? "The synthetic dataset returned no monthly results." : "The dashboard could not load the synthetic data from Supabase."}</p>
             <a href="/">Reload overview</a>
           </section>
         )}
