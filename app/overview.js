@@ -180,8 +180,8 @@ export default function Overview({ rows }) {
           <MonthlyBrief current={current} prior={prior} />
         </div>
         <PlanTable current={current} />
-        <AskData key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} />
       </> : <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
+      {current && <AskData filters={{ month, plan, segment }} />}
       <details className="definitions">
         <summary>Metric definitions and data source</summary>
         <dl>

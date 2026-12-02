@@ -12,6 +12,42 @@ const suggested = [
 ] as const;
 
 export default function AskData({ filters }: { filters: Filters }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (open) title.current?.focus();
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return (
+    <div className="ask-widget" onKeyDown={event => {
+      if (event.key === "Escape" && open) {
+        event.preventDefault();
+        close();
+      }
+    }}>
+      <button className="ask-launcher" type="button" ref={trigger}
+        aria-label={open ? "Close Ask your data" : "Open Ask your data"}
+        aria-expanded={open} aria-controls="ask-data-panel"
+        onClick={() => open ? close() : setOpen(true)}>
+        <span className={open ? "ask-close-icon" : "ask-bubble-icon"} aria-hidden="true" />
+      </button>
+      <section id="ask-data-panel" className="ask-data panel" aria-labelledby="ask-data-title" hidden={!open}>
+        <h2 id="ask-data-title" ref={title} tabIndex={-1}>Ask your data</h2>
+        <p>Ask about the KPIs for your selected plan and customer segment.</p>
+        <ChatContent key={JSON.stringify(filters)} filters={filters} open={open} />
+      </section>
+    </div>
+  );
+}
+
+function ChatContent({ filters, open }: { filters: Filters; open: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
@@ -21,7 +57,7 @@ export default function AskData({ filters }: { filters: Filters }) {
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages]);
+  }, [messages, open]);
 
   function chooseQuestion(value: string) {
     setQuestion(value);
@@ -61,11 +97,7 @@ export default function AskData({ filters }: { filters: Filters }) {
   }
 
   return (
-    <section className="ask-data panel" aria-labelledby="ask-data-title">
-      <div className="section-heading">
-        <div><h2 id="ask-data-title">Ask your data</h2>
-          <p>Ask about the KPIs for your selected plan and customer segment.</p></div>
-      </div>
+    <>
       <div className="ask-suggestions" aria-label="Suggested questions">
         {suggested.map(([label, value]) => <button type="button" key={label} onClick={() => chooseQuestion(value)} disabled={pending}>{label}</button>)}
         {messages.some(message => message.role === "assistant") &&
@@ -84,6 +116,6 @@ export default function AskData({ filters }: { filters: Filters }) {
       </form>
       {pending && <p role="status">Looking up the figures…</p>}
       {error && <p className="watch" role="alert">{error}</p>}
-    </section>
+    </>
   );
 }
