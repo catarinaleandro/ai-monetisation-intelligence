@@ -6,9 +6,8 @@ type Filters = { month: string; plan: string; segment: string };
 type Message = { role: "user" | "assistant"; text: string };
 
 const suggested = [
-  ["Contribution margin", "What was the contribution margin for the selected month?"],
-  ["AI serving cost", "What was the estimated AI serving cost for the selected month?"],
-  ["Active AI users", "How many monthly active AI users were there in the selected month?"],
+  "What was the contribution margin for the selected month?",
+  "How did AI serving costs change from last month?",
 ] as const;
 
 export default function AskData({ filters }: { filters: Filters }) {
@@ -40,7 +39,7 @@ export default function AskData({ filters }: { filters: Filters }) {
       </button>
       <section id="ask-data-panel" className="ask-data panel" aria-labelledby="ask-data-title" hidden={!open}>
         <h2 id="ask-data-title" ref={title} tabIndex={-1}>Ask your data</h2>
-        <p>Ask about the KPIs for your selected plan and customer segment.</p>
+        <p>Ask a question about the data in this dashboard.</p>
         <ChatContent key={JSON.stringify(filters)} filters={filters} open={open} />
       </section>
     </div>
@@ -99,13 +98,14 @@ function ChatContent({ filters, open }: { filters: Filters; open: boolean }) {
   return (
     <>
       <div className="ask-suggestions" aria-label="Suggested questions">
-        {suggested.map(([label, value]) => <button type="button" key={label} onClick={() => chooseQuestion(value)} disabled={pending}>{label}</button>)}
-        {messages.some(message => message.role === "assistant") &&
-          <button type="button" onClick={() => chooseQuestion("And last month?")} disabled={pending}>And last month?</button>}
+        {suggested.map(value => (
+          <button type="button" key={value} onClick={() => chooseQuestion(value)} disabled={pending}>{value}</button>
+        ))}
       </div>
       <div className="ask-log" ref={log} role="log" aria-label="Conversation" aria-live="polite">
-        {messages.map((message, index) => <div className="ask-turn" key={index}>
-          <span>{message.role === "user" ? "You" : "AI"}</span><p>{message.text}</p>
+        {messages.map((message, index) => <div className={"ask-turn ask-turn-" + message.role} key={index}>
+          <span className="ask-speaker">{message.role === "user" ? "You" : "AI"}</span>
+          <p>{message.text}</p>
         </div>)}
       </div>
       <form className="ask-form" onSubmit={submit}>
