@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import AskData from "./ask-data";
 import MarginExplanation from "./margin-explanation";
 import { marginChange, previousMonth, reportByMonth, segmentLabel } from "../lib/dashboard";
 
@@ -179,6 +180,7 @@ export default function Overview({ rows }) {
           <MonthlyBrief current={current} prior={prior} />
         </div>
         <PlanTable current={current} />
+        <AskData key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} />
       </> : <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
       <details className="definitions">
         <summary>Metric definitions and data source</summary>

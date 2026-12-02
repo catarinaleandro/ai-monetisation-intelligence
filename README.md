@@ -25,3 +25,7 @@ Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel. The application rea
 ## AI explanation
 
 Set `GEMINI_API_KEY` as a server-side environment variable in Vercel, or in `.env.local` for local development. The contribution margin card sends only the selected filters to the server. The server calculates both periods from Supabase aggregates and asks Gemini 3.1 Flash-Lite to explain them. An undefined margin or an absent previous month is passed as null. The key stays on the server.
+
+## Ask your data
+
+The chat uses seven synthetic monthly KPIs for the selected plan and segment. It sends the latest question and up to three prior messages alongside the Supabase aggregates. Suggested questions fill the input for review. Configure the server-side `GROQ_API_KEY` to use Groq `openai/gpt-oss-20b`. When it is absent, the chat uses the existing server-side `GEMINI_API_KEY`.

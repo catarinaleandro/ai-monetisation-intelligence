@@ -175,3 +175,19 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
   .filters label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .filters select { width: 100%; min-width: 0; }
 }
+
+.ask-data { margin-top: 30px; padding-bottom: 16px; border-block: 2px solid var(--ink); }
+.ask-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-suggestions button, .ask-form button { min-height: 40px; padding: 6px 12px; border: 1px solid var(--blue); font: 700 14px var(--font-body); cursor: pointer; }
+.ask-suggestions button { background: var(--white); color: var(--blue); }
+.ask-suggestions button:hover { background: var(--ice); }
+.ask-form { margin-top: 16px; }
+.ask-form label { display: block; font-weight: 600; margin-bottom: 5px; }
+.ask-form > div { display: flex; gap: 8px; }
+.ask-form input { flex: 1; min-width: 0; padding: 8px; font: inherit; border: var(--rule); background: var(--white); color: var(--ink); }
+.ask-form button { background: var(--blue); color: var(--white); }
+.ask-data button:disabled { opacity: .65; cursor: default; }
+.ask-turn { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 8px 0; border-bottom: var(--rule); }
+.ask-turn span { color: var(--blue); font-weight: 700; }
+.ask-turn p { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.ask-log:not(:empty) { margin-top: 10px; max-height: 270px; overflow-y: auto; }
