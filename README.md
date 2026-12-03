@@ -2,7 +2,7 @@
 
 A Next.js executive dashboard for a fictional AI subscription product. The Supabase dataset is entirely synthetic.
 
-The dashboard has five pages: Overview, Revenue, Usage & costs, Allowances, and Actions. The reporting month, plan, and customer segment travel with navigation in shareable URLs. The monthly economics and active-user charts also act as month selectors.
+The dashboard has six pages: Overview, Revenue, Usage & costs, Allowances, Conversion, and Actions. The reporting month, plan, and customer segment travel with navigation in shareable URLs. The monthly economics and active-user charts also act as month selectors.
 
 ## Run locally
 
@@ -35,3 +35,7 @@ The chat uses synthetic monthly KPIs for the selected plan and segment. It sends
 Overview and Actions check the selected month and filters when they load. A drop of more than 10% in monthly active AI users versus the prior calendar month, using the same plan and segment, can generate a proposed investigation task or data issue. The check skips missing months and zero prior-month counts. Groq is used when configured, with Gemini as the alternative. A proposal is saved for its reporting scope. Only a reviewer decision of Approve creates an inbox item. Rejections and approvals are saved with the reviewer-entered name and timestamp. Inbox and review records are scoped to an HttpOnly browser session.
 
 For a new environment, apply the workflow migration, generate a random 32-byte hex key, configure it as the server-only `DASHBOARD_WORKFLOW_KEY`, and set the SHA-256 hex digest of that key in the private `dashboard_workflow.server_key` singleton row. Existing source figures are read through the existing aggregate endpoint.
+
+## Conversion scenario
+
+The Conversion page uses a separate, reproducible simulation of dated Free starts, allowance events, and paid starts through November 2026. Month and segment filter the signup cohorts. The plan filter stays available on the main dashboard pages. The comparison measures first-week allowance exposure and starts of paid plans on days 7–30, excludes earlier paid starts, and suppresses rates for incomplete cohorts. Scenario accounts are excluded from dashboard financial and usage metrics. The data generator gives higher-engagement accounts a greater probability of both reaching an allowance and converting, so the figures illustrate association only.

@@ -323,3 +323,8 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
 .workflow-summary p { color: var(--muted); }
 .workflow-summary a { color: var(--blue); font-weight: 700; }
 @media (max-width: 520px) { .dashboard-nav { gap: 0 .85rem; } }
+
+.conversion-note { color: var(--muted); margin-bottom: 1rem; }
+.conversion-incomplete { margin-bottom: 1rem; border: var(--rule); }
+.conversion button { color: var(--blue); background: var(--white); border: var(--rule); padding: .4rem .65rem; cursor: pointer; font: inherit; }
+.conversion button:hover, .conversion button[aria-pressed="true"] { background: var(--ice); }

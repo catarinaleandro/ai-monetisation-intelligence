@@ -1,9 +1,10 @@
 import Overview from "./overview";
 import { dashboardHref } from "./dashboard-navigation";
-import { getDashboard } from "../lib/supabase";
+import { getDashboard, getConversion } from "../lib/supabase";
 
 export default async function DashboardPage({ section, searchParams }) {
-  const [rows, query] = await Promise.all([getDashboard(), searchParams]);
+  const [rows, query, conversion] = await Promise.all([getDashboard(), searchParams,
+    section.id === "conversion" ? getConversion() : null]);
   const filters = {
     month: typeof query?.month === "string" ? query.month : "",
     plan: typeof query?.plan === "string" ? query.plan : "",
@@ -19,7 +20,7 @@ export default async function DashboardPage({ section, searchParams }) {
         </div>
       </header>
       <main className="shell">
-        {rows?.length ? <Overview key={dashboardHref(section.href, filters)} rows={rows} section={section} initialFilters={filters} /> : (
+        {rows?.length ? <Overview key={dashboardHref(section.href, filters)} rows={rows} section={section} initialFilters={filters} conversion={conversion} /> : (
           <section className="panel unavailable">
             <h2>{rows ? "No reporting months yet" : "Overview temporarily unavailable"}</h2>
             <p>{rows ? "The synthetic dataset returned no monthly results." : "The dashboard could not load the synthetic data from Supabase."}</p>

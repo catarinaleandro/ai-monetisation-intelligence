@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { dashboardHref, sections } from "./dashboard-navigation";
 import AskData from "./ask-data";
+import Conversion from "./conversion";
 import { AllowanceByPlan, AllowancePressure, ModelCosts, PlanContribution, RevenueMovement } from "./monetisation-detail";
 import WorkflowCard from "./workflow";
 import MarginExplanation from "./margin-explanation";
@@ -145,14 +146,16 @@ function MonthlyBrief({ current, prior }) {
   );
 }
 
-export default function Overview({ rows, section, initialFilters }) {
+export default function Overview({ rows, section, initialFilters, conversion }) {
   const { reportingMonths, plans, segments } = useMemo(() => ({
     reportingMonths: [...new Set(rows.map(row => row.month))].sort(),
     plans: [...new Map(rows.map(row => [row.planId, row.planName]))],
     segments: [...new Set(rows.map(row => row.segment))].sort(),
   }), [rows]);
   const [filters, setFilters] = useState(() => ({
-    month: reportingMonths.includes(initialFilters.month) ? initialFilters.month : reportingMonths.at(-1),
+    month: reportingMonths.includes(initialFilters.month) ? initialFilters.month
+      : section.id === "conversion" ? conversion?.rows.findLast(row => row.complete)?.month ?? reportingMonths.at(-1)
+      : reportingMonths.at(-1),
     plan: plans.some(([id]) => id === initialFilters.plan) ? initialFilters.plan : "",
     segment: segments.includes(initialFilters.segment) ? initialFilters.segment : "",
   }));
@@ -165,6 +168,7 @@ export default function Overview({ rows, section, initialFilters }) {
   const months = useMemo(() => reportByMonth(rows, plan, segment), [rows, plan, segment]);
   const current = months.find(row => row.month === month);
   const prior = months.find(row => row.month === previousMonth(month));
+  const isConversion = section.id === "conversion";
   const scopeKey = JSON.stringify([month, plan, segment]);
   const chartProps = { months, month, selectMonth: value => changeFilter("month", value) };
 
@@ -181,20 +185,20 @@ export default function Overview({ rows, section, initialFilters }) {
       <div className="period">
         <p><strong>Dataset window</strong> <span>{monthName.format(new Date(reportingMonths[0]))} – {monthName.format(new Date(reportingMonths.at(-1)))}</span></p>
         <div className="filters">
-          <label>Reporting month <select value={month} onChange={event => changeFilter("month", event.target.value)}>
+          <label>{isConversion ? "Signup cohort" : "Reporting month"} <select value={month} onChange={event => changeFilter("month", event.target.value)}>
             {[...reportingMonths].reverse().map(value => <option key={value} value={value}>{monthName.format(new Date(value))}</option>)}
           </select></label>
-          <label>Subscription plan <select value={plan} onChange={event => changeFilter("plan", event.target.value)}>
+          {!isConversion && <label>Subscription plan <select value={plan} onChange={event => changeFilter("plan", event.target.value)}>
             <option value="">All plans</option>
             {plans.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select></label>
+          </select></label>}
           <label>Customer segment <select value={segment} onChange={event => changeFilter("segment", event.target.value)}>
             <option value="">All segments</option>
             {segments.map(value => <option key={value} value={value}>{segmentLabel(value)}</option>)}
           </select></label>
         </div>
       </div>
-      {section.id !== "actions" && !current && <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
+      {!isConversion && section.id !== "actions" && !current && <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
       {section.id === "overview" && current && <>
         <section className="metrics" aria-label="Key metrics">
           <Metric label="Month-end MRR" value={current.mrr} previous={prior?.mrr} format={usd.format} />
@@ -227,8 +231,9 @@ export default function Overview({ rows, section, initialFilters }) {
       </div>}
       {section.id === "overview" && <WorkflowCard key={scopeKey} filters={filters} reviewHref={dashboardHref("/actions", filters)} />}
       {section.id === "actions" && <WorkflowCard key={scopeKey} filters={filters} />}
-      {current && <AskData filters={filters} />}
-      <details className="definitions">
+      {isConversion && <Conversion report={conversion} month={month} segment={segment} selectMonth={chartProps.selectMonth} />}
+      {!isConversion && current && <AskData filters={filters} />}
+      {!isConversion && <details className="definitions">
         <summary>Metric definitions and data source</summary>
         <dl>
           <div><dt>Estimated subscription revenue</dt><dd>Plan prices prorated by covered calendar days, regardless of AI usage. Subscription end dates are treated as the first uncovered day.</dd></div>
@@ -240,7 +245,7 @@ export default function Overview({ rows, section, initialFilters }) {
           <div><dt>Allowance reach rate</dt><dd>Share of accounts with at least one AI request that also reached an allowance during the month. One account is counted once.</dd></div>
           <div><dt>Source</dt><dd>Monthly aggregates from the existing Supabase analytics views. All figures use synthetic data.</dd></div>
         </dl>
-      </details>
+      </details>}
     </>
   );
 }
