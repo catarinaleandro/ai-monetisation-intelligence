@@ -237,15 +237,10 @@ export default function Overview({ rows, section, initialFilters, conversion, de
       </div>}
       {section.id === "overview" && <WorkflowCard key={scopeKey} filters={filters} reviewHref={dashboardHref("/actions", filters)} />}
       {section.id === "actions" && <>
-        <div className="workflow-summary">
-          {demo ? <>
-            <div><strong>Demo mode</strong><p>Reviews here use a separate demo inbox.</p></div>
-            <Link href={dashboardHref("/actions", filters)}>Exit demo</Link>
-          </> : <>
-            <p>Try the review workflow with an example from the synthetic dataset.</p>
-            <Link href="/actions?month=2026-10-01&plan=PLUS&segment=enterprise&demo=1">Open 5% demo</Link>
-          </>}
-        </div>
+        {demo && <div className="workflow-summary">
+          <div><strong>Demo mode</strong><p>Reviews here use a separate demo inbox.</p></div>
+          <Link href={dashboardHref("/actions", filters)}>Exit demo</Link>
+        </div>}
         <WorkflowCard key={scopeKey + ":" + demo} filters={filters} demo={demo} />
       </>}
       {isConversion && <Conversion report={conversion} month={month} segment={segment} selectMonth={chartProps.selectMonth} />}
