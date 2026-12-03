@@ -45,3 +45,16 @@ Existing Actions links with `demo=1` use their own browser inbox and review hist
 ## Executive overview
 
 The overview is designed for a monetisation product manager deciding whether to investigate recurring revenue, model serving cost, user engagement or allowance pressure. KPI comparisons use the same filters and default to the adjacent prior month. The optional trailing benchmark averages the preceding three consecutive months and displays a comparison only when all three compatible values are available. The decision panel stays on the adjacent prior-month comparison and links to scoped diagnostics. Chart data tables offer exact values alongside the interactive plots.
+
+## Contextual email
+
+From **Usage & costs**, choose a month, plan and segment, then open **Review contextual email**. The dashboard prefills an editable subject and body with the selected scope, serving cost, requests, prior month's figures when available and a dashboard link. Opening the form only checks whether configuration is present.
+
+Set these server-side Vercel variables for Production and redeploy after adding or changing them:
+
+- `RESEND_API_KEY`: a Resend API key with sending access.
+- `RESEND_TEST_RECIPIENT`: one allowed email address. With the default test sender, use the address associated with your Resend account.
+- `EMAIL_SEND_PASSPHRASE`: a unique, randomly generated passphrase of at least 24 characters. Enter it privately in the send form after reviewing the message.
+- `RESEND_FROM_EMAIL` (optional): a sender under a verified Resend domain. Leave it unset to use `onboarding@resend.dev`.
+
+The form asks for the recipient explicitly. The server permits only the configured address, validates the send passphrase and supplies a stable Resend idempotency key for the exact reviewed message. Use the provider dashboard and the recipient inbox to verify acceptance and receipt separately. Do not share credentials in coursework screenshots.

@@ -354,3 +354,8 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
 .unavailable h1 { font: 400 clamp(32px, 4vw, 48px)/1 var(--font-display); }
 
 .records-drillthrough { display: inline-block; margin-top: 16px; }
+.email-review { display: grid; gap: 12px; margin-top: 16px; max-width: 680px; }
+.email-review label { display: grid; gap: 4px; font-weight: 600; min-width: 0; }
+.email-review input:not([type="checkbox"]), .email-review textarea { min-width: 0; width: 100%; font: inherit; color: var(--ink); background: var(--white); border: var(--rule); padding: 8px; border-radius: 3px; }
+.email-review .email-review-confirm { display: flex; align-items: center; gap: 6px; }
+.email-review button { justify-self: start; }
