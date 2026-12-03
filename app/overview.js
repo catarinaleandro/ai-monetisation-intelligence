@@ -175,8 +175,14 @@ export default function Overview({ rows, section, initialFilters, conversion }) 
   return (
     <>
       <nav className="dashboard-nav" aria-label="Dashboard pages">
-        {sections.map(page => <Link key={page.id} href={dashboardHref(page.href, filters)}
-          aria-current={page.id === section.id ? "page" : undefined}>{page.label}</Link>)}
+        {sections.map(page => {
+          // The newest reporting month may still be collecting conversion outcomes.
+          const targetFilters = page.id === "conversion" && !isConversion && month === reportingMonths.at(-1)
+            ? { ...filters, month: "" }
+            : filters;
+          return <Link key={page.id} href={dashboardHref(page.href, targetFilters)}
+            aria-current={page.id === section.id ? "page" : undefined}>{page.label}</Link>;
+        })}
       </nav>
       <section className="intro" aria-labelledby="title">
         <h1 id="title">{section.title}</h1>
