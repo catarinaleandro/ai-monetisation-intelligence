@@ -37,7 +37,16 @@ async function database(operation: string, payload: object): Promise<Receipt> {
   return result.json();
 }
 
-function provider(kind: string) {
+type Provider = {
+  destination: string;
+  inspect: string;
+  endpoint: string;
+  headers: Record<string, string>;
+  payload: (title: string, body: string) => object;
+  validUrl: (url: string) => boolean;
+};
+
+function provider(kind: string): Provider | null {
   if (kind === "trello") {
     const { TRELLO_API_KEY: key, TRELLO_API_TOKEN: token, TRELLO_LIST_ID: list } = process.env;
     if (!key || !token || !list || !/^[a-f0-9]{24}$/i.test(list) ||
