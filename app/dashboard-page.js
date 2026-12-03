@@ -1,0 +1,33 @@
+import Overview from "./overview";
+import { dashboardHref } from "./dashboard-navigation";
+import { getDashboard } from "../lib/supabase";
+
+export default async function DashboardPage({ section, searchParams }) {
+  const [rows, query] = await Promise.all([getDashboard(), searchParams]);
+  const filters = {
+    month: typeof query?.month === "string" ? query.month : "",
+    plan: typeof query?.plan === "string" ? query.plan : "",
+    segment: typeof query?.segment === "string" ? query.segment : "",
+  };
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="shell topbar-inner">
+          <a href="/" className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>AI Monetisation Intelligence</a>
+          <span className="badge"><span aria-hidden="true" />Synthetic data</span>
+        </div>
+      </header>
+      <main className="shell">
+        {rows?.length ? <Overview key={dashboardHref(section.href, filters)} rows={rows} section={section} initialFilters={filters} /> : (
+          <section className="panel unavailable">
+            <h2>{rows ? "No reporting months yet" : "Overview temporarily unavailable"}</h2>
+            <p>{rows ? "The synthetic dataset returned no monthly results." : "The dashboard could not load the synthetic data from Supabase."}</p>
+            <a href={dashboardHref(section.href, filters)}>Reload dashboard</a>
+          </section>
+        )}
+        <footer><span>Synthetic data for a fictional subscription product</span><span>Amounts in USD</span></footer>
+      </main>
+    </>
+  );
+}

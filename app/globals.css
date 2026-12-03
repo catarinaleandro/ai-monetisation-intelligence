@@ -313,3 +313,13 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
 .contribution-track .negative { right: 50%; background: var(--loss); }
 .model-track i { left: 0; }
 @media (max-width: 680px) { .monetisation-detail { grid-template-columns: 1fr; } }
+
+.dashboard-nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; border-bottom: var(--rule); }
+.dashboard-nav a { display: inline-flex; align-items: center; min-height: 44px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; text-decoration: none; }
+.dashboard-nav a:hover, .dashboard-nav a[aria-current="page"] { color: var(--blue); border-bottom-color: currentColor; }
+.dashboard-page-content { margin-top: 1rem; }
+.workflow-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; border-block: var(--rule); padding-block: 1rem; }
+.workflow-summary h2 { font-size: 1.1rem; }
+.workflow-summary p { color: var(--muted); }
+.workflow-summary a { color: var(--blue); font-weight: 700; }
+@media (max-width: 520px) { .dashboard-nav { gap: 0 .85rem; } }

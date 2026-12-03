@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { actionLabels, destinations, activeUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
 
@@ -22,7 +23,7 @@ async function workflow(payload: object, signal?: AbortSignal): Promise<State> {
   return data;
 }
 
-export default function WorkflowCard({ filters }: { filters: Filters }) {
+export default function WorkflowCard({ filters, reviewHref }: { filters: Filters; reviewHref?: string }) {
   const [state, setState] = useState<State | null>(null);
   const [reviewer, setReviewer] = useState("");
   const [working, setWorking] = useState(false);
@@ -58,6 +59,20 @@ export default function WorkflowCard({ filters }: { filters: Filters }) {
     } finally {
       setWorking(false);
     }
+  }
+
+  if (reviewHref) {
+    const message = error ? "The active-user check is temporarily unavailable."
+      : !state ? "Checking monthly active AI users…"
+      : proposal?.status === "pending" ? "A suggestion is ready for review."
+      : proposal ? "The suggestion for this selection has been reviewed."
+      : "No suggestion for this selection.";
+    return (
+      <section className="workflow-summary" aria-labelledby="workflow-summary-title">
+        <div><h2 id="workflow-summary-title">AI suggestions</h2><p role="status">{message}</p></div>
+        <Link href={reviewHref}>Open Actions</Link>
+      </section>
+    );
   }
 
   return (

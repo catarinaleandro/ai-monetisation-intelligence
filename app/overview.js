@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { dashboardHref, sections } from "./dashboard-navigation";
 import AskData from "./ask-data";
-import MonetisationDetail from "./monetisation-detail";
+import { AllowanceByPlan, AllowancePressure, ModelCosts, PlanContribution, RevenueMovement } from "./monetisation-detail";
 import WorkflowCard from "./workflow";
 import MarginExplanation from "./margin-explanation";
 import { marginChange, previousMonth, reportByMonth, segmentLabel } from "../lib/dashboard";
@@ -38,8 +40,14 @@ function Metric({ label, value, previous, format, points = false, lowerIsBetter 
   );
 }
 
-function EconomicsChart({ months, month, selectMonth }) {
-  const peak = Math.max(1, ...months.flatMap(row => [row.revenue, row.servingCost]));
+const economicsSeries = [
+  { key: "revenue", label: "Revenue", format: usd.format },
+  { key: "servingCost", label: "Serving cost", format: usd.format, style: "cost" },
+];
+const activeUsersSeries = [{ key: "activeUsers", label: "Active AI users", format: count.format }];
+
+function MonthlyChart({ months, month, selectMonth, title, currency = false, series }) {
+  const peak = Math.max(1, ...months.flatMap(row => series.map(item => row[item.key])));
   const targetStep = peak / 5;
   const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, targetStep)));
   const multiple = [1, 2, 2.5, 5, 10].find(value => value * magnitude >= targetStep);
@@ -50,26 +58,26 @@ function EconomicsChart({ months, month, selectMonth }) {
   return (
     <section className="panel chart-panel" aria-labelledby="economics">
       <div className="chart-header">
-        <div><h2 id="economics">Subscription revenue and AI serving cost</h2><p>Monthly estimates in USD. Select a month to drill in.</p></div>
-        <div className="legend"><span><i className="revenue" />Revenue</span><span><i className="cost" />Serving cost</span></div>
+        <div><h2 id="economics">{title}</h2><p>{currency ? "Monthly estimates in USD. " : ""}Select a month to see its figures.</p></div>
+        {series.length > 1 && <div className="legend">{series.map(item => <span key={item.key}><i className={item.style ?? "revenue"} />{item.label}</span>)}</div>}
       </div>
       <div className="plot">
-        <div className="ticks" aria-hidden="true">{ticks.map(tick => <span key={tick}>${compact.format(tick)}</span>)}</div>
+        <div className="ticks" aria-hidden="true">{ticks.map(tick => <span key={tick}>{currency && "$"}{compact.format(tick)}</span>)}</div>
         <div className="gridlines" aria-hidden="true">{ticks.map(tick => <i key={tick} />)}</div>
         <div className="bars">
-          {months.map(row => (
-            <button type="button" key={row.month} className="bar-button"
+          {months.map(row => {
+            const values = series.map(item => item.label + " " + item.format(row[item.key])).join(" · ");
+            return <button type="button" key={row.month} className="bar-button"
               aria-pressed={row.month === month}
-              aria-label={monthName.format(new Date(row.month)) + ", revenue " + usd.format(row.revenue) + ", serving cost " + usd.format(row.servingCost)}
-              title={usd.format(row.revenue) + " revenue · " + usd.format(row.servingCost) + " serving cost"}
+              aria-label={monthName.format(new Date(row.month)) + ", " + values}
+              title={values}
               onClick={() => selectMonth(row.month)}>
               <span className="bar-pair" aria-hidden="true">
-                <i className="bar revenue" style={{ height: 100 * row.revenue / scale + "%" }} />
-                <i className="bar cost" style={{ height: 100 * row.servingCost / scale + "%" }} />
+                {series.map(item => <i key={item.key} className={"bar " + (item.style ?? "revenue")} style={{ height: 100 * row[item.key] / scale + "%" }} />)}
               </span>
               <span className="bar-label">{monthShort.format(new Date(row.month))}</span>
-            </button>
-          ))}
+            </button>;
+          })}
         </div>
       </div>
     </section>
@@ -137,56 +145,89 @@ function MonthlyBrief({ current, prior }) {
   );
 }
 
-export default function Overview({ rows }) {
+export default function Overview({ rows, section, initialFilters }) {
   const { reportingMonths, plans, segments } = useMemo(() => ({
     reportingMonths: [...new Set(rows.map(row => row.month))].sort(),
     plans: [...new Map(rows.map(row => [row.planId, row.planName]))],
     segments: [...new Set(rows.map(row => row.segment))].sort(),
   }), [rows]);
-  const [month, setMonth] = useState(reportingMonths.at(-1));
-  const [plan, setPlan] = useState("");
-  const [segment, setSegment] = useState("");
+  const [filters, setFilters] = useState(() => ({
+    month: reportingMonths.includes(initialFilters.month) ? initialFilters.month : reportingMonths.at(-1),
+    plan: plans.some(([id]) => id === initialFilters.plan) ? initialFilters.plan : "",
+    segment: segments.includes(initialFilters.segment) ? initialFilters.segment : "",
+  }));
+  const { month, plan, segment } = filters;
+  function changeFilter(name, value) {
+    const next = { ...filters, [name]: value };
+    setFilters(next);
+    window.history.replaceState(null, "", dashboardHref(section.href, next));
+  }
   const months = useMemo(() => reportByMonth(rows, plan, segment), [rows, plan, segment]);
   const current = months.find(row => row.month === month);
   const prior = months.find(row => row.month === previousMonth(month));
+  const scopeKey = JSON.stringify([month, plan, segment]);
+  const chartProps = { months, month, selectMonth: value => changeFilter("month", value) };
 
   return (
     <>
+      <nav className="dashboard-nav" aria-label="Dashboard pages">
+        {sections.map(page => <Link key={page.id} href={dashboardHref(page.href, filters)}
+          aria-current={page.id === section.id ? "page" : undefined}>{page.label}</Link>)}
+      </nav>
+      <section className="intro" aria-labelledby="title">
+        <h1 id="title">{section.title}</h1>
+        <p>{section.description}</p>
+      </section>
       <div className="period">
         <p><strong>Dataset window</strong> <span>{monthName.format(new Date(reportingMonths[0]))} – {monthName.format(new Date(reportingMonths.at(-1)))}</span></p>
         <div className="filters">
-          <label>Reporting month <select value={month} onChange={event => setMonth(event.target.value)}>
+          <label>Reporting month <select value={month} onChange={event => changeFilter("month", event.target.value)}>
             {[...reportingMonths].reverse().map(value => <option key={value} value={value}>{monthName.format(new Date(value))}</option>)}
           </select></label>
-          <label>Subscription plan <select value={plan} onChange={event => setPlan(event.target.value)}>
+          <label>Subscription plan <select value={plan} onChange={event => changeFilter("plan", event.target.value)}>
             <option value="">All plans</option>
             {plans.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>
-          <label>Customer segment <select value={segment} onChange={event => setSegment(event.target.value)}>
+          <label>Customer segment <select value={segment} onChange={event => changeFilter("segment", event.target.value)}>
             <option value="">All segments</option>
             {segments.map(value => <option key={value} value={value}>{segmentLabel(value)}</option>)}
           </select></label>
         </div>
       </div>
-      {current ? <>
+      {section.id !== "actions" && !current && <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
+      {section.id === "overview" && current && <>
         <section className="metrics" aria-label="Key metrics">
           <Metric label="Month-end MRR" value={current.mrr} previous={prior?.mrr} format={usd.format} />
           <Metric label="Est. subscription revenue" value={current.revenue} previous={prior?.revenue} format={usd.format} />
           <Metric label="Est. AI serving cost" value={current.servingCost} previous={prior?.servingCost} format={usd.format} lowerIsBetter />
           <Metric label="Contribution margin (%)" value={current.margin} previous={prior?.margin} format={value => value.toFixed(2) + "%"} points>
-            <MarginExplanation key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} />
+            <MarginExplanation key={scopeKey} filters={filters} />
           </Metric>
           <Metric label="Monthly active AI users" value={current.activeUsers} previous={prior?.activeUsers} format={count.format} />
         </section>
         <div className="analysis">
-          <EconomicsChart months={months} month={month} selectMonth={setMonth} />
+          <MonthlyChart {...chartProps} title="Subscription revenue and AI serving cost" currency series={economicsSeries} />
           <MonthlyBrief current={current} prior={prior} />
         </div>
-        <MonetisationDetail current={current} prior={prior} />
+      </>}
+      {section.id === "revenue" && current && <>
+        <div className="monetisation-detail">
+          <RevenueMovement current={current} prior={prior} />
+          <PlanContribution current={current} />
+        </div>
         <PlanTable current={current} />
-      </> : <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
-      <WorkflowCard key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} />
-      {current && <AskData filters={{ month, plan, segment }} />}
+      </>}
+      {section.id === "usage" && current && <div className="dashboard-page-content analysis">
+        <MonthlyChart {...chartProps} title="Monthly active AI users" series={activeUsersSeries} />
+        <ModelCosts current={current} />
+      </div>}
+      {section.id === "allowances" && current && <div className="monetisation-detail">
+        <AllowancePressure current={current} />
+        <AllowanceByPlan current={current} />
+      </div>}
+      {section.id === "overview" && <WorkflowCard key={scopeKey} filters={filters} reviewHref={dashboardHref("/actions", filters)} />}
+      {section.id === "actions" && <WorkflowCard key={scopeKey} filters={filters} />}
+      {current && <AskData filters={filters} />}
       <details className="definitions">
         <summary>Metric definitions and data source</summary>
         <dl>
