@@ -8,6 +8,7 @@ import Conversion from "./conversion";
 import { AllowanceByPlan, AllowancePressure, ModelCosts, PlanContribution, RevenueMovement } from "./monetisation-detail";
 import WorkflowCard from "./workflow";
 import MarginExplanation from "./margin-explanation";
+import RoutingScenario from "./routing-scenario";
 import { marginChange, previousMonth, priorThreeMonths, reportByMonth, segmentLabel } from "../lib/dashboard";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -272,6 +273,7 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           <ModelCosts current={current} />
         </div>
         <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "usage" })} prefetch={false}>Explore account-month records →</Link>
+        <RoutingScenario key={scopeKey} current={current} />
       </>}
       {section.id === "allowances" && current && <div className="monetisation-detail">
         <AllowancePressure current={current} />

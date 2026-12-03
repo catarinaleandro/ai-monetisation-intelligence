@@ -1,0 +1,10 @@
+.scenario { margin-top: 24px; border-top: var(--rule); padding-top: 19px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-block: 16px; }
+.controls label { display: grid; gap: 5px; font-weight: 600; max-width: 100%; }
+.controls input, .controls select { font: inherit; color: var(--ink); background: var(--white); border: var(--rule); border-radius: 3px; min-height: 40px; padding: 6px 9px; max-width: 100%; }
+.controls input { width: 100px; }
+.results { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-block: 14px; }
+.results div { border: var(--rule); padding: 12px; }
+.results dt { color: var(--muted); }
+.results dd { margin: 4px 0 0; font-size: clamp(18px, 3vw, 29px); font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .results { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
