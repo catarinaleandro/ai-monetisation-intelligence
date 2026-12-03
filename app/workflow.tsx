@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { actionLabels, destinations, activeUserDropThresholdPct, demoActiveUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
+import { actionLabels, destinations, activeUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
 
 type Filters = { month: string; plan: string; segment: string };
 type State = Workflow & { comparison?: ActiveUserComparison };
@@ -32,7 +32,6 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
   const { month, plan, segment } = filters;
   const proposal = state?.proposal;
   const comparison = state?.comparison;
-  const thresholdPct = demo ? demoActiveUserDropThresholdPct : activeUserDropThresholdPct;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,12 +81,12 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
         <div><h2 id="workflow-title">AI suggestions</h2>
           <p>Review the suggestion before creating a task or opening a data issue.</p></div>
       </div>
-      <p className="workflow-rule"><strong>Review rule</strong> Monthly active AI users drop more than {thresholdPct}% vs prior month</p>
+      <p className="workflow-rule"><strong>Review rule</strong> Monthly active AI users drop more than {activeUserDropThresholdPct}% vs prior month</p>
 
       {!state && !error && <p role="status">Checking monthly active AI users…</p>}
       {state && !comparison?.triggered && <p role="status">{comparison == null
         ? "A comparison needs data for both months and a positive prior-month user count."
-        : `Monthly active AI users did not drop more than ${thresholdPct}%.`}</p>}
+        : `Monthly active AI users did not drop more than ${activeUserDropThresholdPct}%.`}</p>}
       {proposal && <div className="workflow-proposal" aria-labelledby="proposal-title">
         <div className="workflow-proposal-header">
           <h3 id="proposal-title">{proposal.title}</h3>

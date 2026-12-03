@@ -1,7 +1,6 @@
-export const activeUserDropThresholdPct = 10;
-export const demoActiveUserDropThresholdPct = 5;
+export const activeUserDropThresholdPct = 5;
 
-export function compareActiveUsers(current: number | undefined, previous: number | undefined, thresholdPct = activeUserDropThresholdPct) {
+export function compareActiveUsers(current: number | undefined, previous: number | undefined) {
   if (current == null || previous == null || previous <= 0) return null;
 
   const usersLost = previous - current;
@@ -10,7 +9,7 @@ export function compareActiveUsers(current: number | undefined, previous: number
     previous,
     usersLost,
     dropPct: (100 * usersLost) / previous,
-    triggered: 100 * usersLost > thresholdPct * previous,
+    triggered: 100 * usersLost > activeUserDropThresholdPct * previous,
   };
 }
 

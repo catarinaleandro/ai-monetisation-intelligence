@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { previousMonth, reportByMonth, segmentLabel, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
-import { activeUserDropThresholdPct, demoActiveUserDropThresholdPct, compareActiveUsers, type Workflow } from "../../../lib/workflow";
+import { activeUserDropThresholdPct, compareActiveUsers, type Workflow } from "../../../lib/workflow";
 import { proposeAction } from "../../../lib/workflow-model";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -35,7 +35,6 @@ export async function POST(request: Request) {
 
   const demo = input.demo === true;
   const cookieName = demo ? "ami-workflow-demo" : "ami-workflow";
-  const thresholdPct = demo ? demoActiveUserDropThresholdPct : activeUserDropThresholdPct;
   const jar = await cookies();
   const existing = jar.get(cookieName)?.value;
   const browser = existing && uuidPattern.test(existing) ? existing : null;
@@ -65,10 +64,10 @@ export async function POST(request: Request) {
     const prior = reports.find(row => row.month === previousMonth(month));
     const scopeLabel = [(demo ? "Demo · " : "") + month.slice(0, 7), plan ? current?.plans[0]?.name ?? plan : "All plans",
       segment ? segmentLabel(segment) : "All segments"].join(" · ");
-    const comparison = compareActiveUsers(current?.activeUsers, prior?.activeUsers, thresholdPct);
+    const comparison = compareActiveUsers(current?.activeUsers, prior?.activeUsers);
     const evidence = {
       metric: "Monthly active AI users", month, previousMonth: prior?.month, plan, segment, scopeLabel,
-      synthetic: true, thresholdPct, comparison,
+      synthetic: true, thresholdPct: activeUserDropThresholdPct, comparison,
     };
     const scopeKey = createHash("sha256").update(JSON.stringify(evidence)).digest("hex");
     const workspace = browser ?? randomUUID();
