@@ -8,10 +8,11 @@ import Conversion from "./conversion";
 import { AllowanceByPlan, AllowancePressure, ModelCosts, PlanContribution, RevenueMovement } from "./monetisation-detail";
 import WorkflowCard from "./workflow";
 import MarginExplanation from "./margin-explanation";
-import { marginChange, previousMonth, reportByMonth, segmentLabel } from "../lib/dashboard";
+import { marginChange, previousMonth, priorThreeMonths, reportByMonth, segmentLabel } from "../lib/dashboard";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const count = new Intl.NumberFormat("en-US");
+const percentage = value => value.toFixed(2) + "%";
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const monthShort = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
@@ -22,7 +23,7 @@ function change(current, prior, points) {
   return 100 * (current - prior) / Math.abs(prior);
 }
 
-function Metric({ label, value, previous, format, points = false, lowerIsBetter = false, children }) {
+function Metric({ label, value, previous, format, points = false, lowerIsBetter = false, comparisonLabel = "prior month", children }) {
   const delta = change(value, previous, points);
   const rounded = delta === null ? null : Number(delta.toFixed(1));
   const tone = rounded === null || rounded === 0 ? "" : (rounded > 0) !== lowerIsBetter ? "good" : "watch";
@@ -32,8 +33,8 @@ function Metric({ label, value, previous, format, points = false, lowerIsBetter 
       <h2>{label}</h2>
       <div className="metric-value">{value == null ? "—" : format(value)}</div>
       <p className="comparison">
-        {value == null && points ? "Margin requires positive revenue" : rounded === null ? "No monthly comparison" : <>
-          <span className={tone}>{rounded > 0 ? "+" : ""}{rounded.toFixed(1)}{points ? " pp" : "%"}</span> vs prior month
+        {value == null && points ? "Rate unavailable for this selection" : rounded === null ? "Comparison unavailable" : <>
+          <span className={tone}>{rounded > 0 ? "+" : ""}{rounded.toFixed(1)}{points ? " pp" : "%"}</span> vs {comparisonLabel}
         </>}
       </p>
       {children}
@@ -81,6 +82,17 @@ function MonthlyChart({ months, month, selectMonth, title, currency = false, ser
           })}
         </div>
       </div>
+      <details className="chart-data">
+        <summary>Show chart data</summary>
+        <table>
+          <caption>{title} by reporting month</caption>
+          <thead><tr><th scope="col">Month</th>{series.map(item => <th scope="col" key={item.key}>{item.label}</th>)}</tr></thead>
+          <tbody>{months.map(row => <tr key={row.month}>
+            <th scope="row">{monthName.format(new Date(row.month))}</th>
+            {series.map(item => <td key={item.key}>{item.format(row[item.key])}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </details>
     </section>
   );
 }
@@ -111,37 +123,44 @@ function PlanTable({ current }) {
   );
 }
 
-function MonthlyBrief({ current, prior }) {
-  const costLeader = current.plans.reduce((leader, plan) =>
+function DecisionBrief({ current, prior, filters }) {
+  const leadingPlan = current.plans.reduce((leader, plan) =>
     !leader || plan.servingCost > leader.servingCost ? plan : leader, null);
-  const costShare = costLeader && current.servingCost > 0
-    ? Math.round(100 * costLeader.servingCost / current.servingCost)
-    : null;
-  const contributionDelta = change(current.contribution, prior?.contribution, false);
-  const roundedDelta = contributionDelta === null ? null : Number(contributionDelta.toFixed(1));
+  const share = leadingPlan && current.servingCost > 0 ? Math.round(100 * leadingPlan.servingCost / current.servingCost) : null;
+  const userDelta = change(current.activeUsers, prior?.activeUsers, false);
+  const mrrDelta = current.mrr - (prior?.mrr ?? current.mrr);
+  const reach = current.activeUsers > 0 ? (100 * current.allowanceAccounts) / current.activeUsers : null;
+  const signed = value => (value > 0 ? "+" : "") + value.toFixed(1) + "%";
 
   return (
     <section className="signals" aria-labelledby="signals">
       <div className="brief-header">
         <p className="eyebrow">{monthName.format(new Date(current.month))}</p>
-        <h2 id="signals">Monthly brief</h2>
+        <h2 id="signals">Where to look next</h2>
       </div>
-      <p className="brief-copy">{costShare === null
-        ? "Serving cost share is unavailable for this month."
-        : <><strong>{costLeader.name}</strong> accounted for <strong>{costShare}%</strong> of estimated AI serving cost.</>}</p>
-      <dl>
-        <div>
-          <dt>Simplified contribution</dt>
-          <dd>
-            {usd.format(current.contribution)}
-            {roundedDelta !== null && <small className="brief-delta">
-              {roundedDelta > 0 ? "+" : ""}{roundedDelta.toFixed(1)}% vs prior month
-            </small>}
-          </dd>
-        </div>
-        <div><dt>AI requests</dt><dd>{count.format(current.requests)}</dd></div>
-        <div><dt>Allowance encounters</dt><dd>{count.format(current.allowanceEncounters)}</dd></div>
-      </dl>
+      <div className="decision-list">
+        <article>
+          <h3>Engagement and revenue</h3>
+          <p>{userDelta == null
+            ? "A comparable prior month is unavailable for this selection."
+            : <>Active AI users changed <strong>{signed(userDelta)}</strong> month over month. MRR {mrrDelta === 0 ? "held steady" : (mrrDelta > 0 ? "rose " : "fell ") + usd.format(Math.abs(mrrDelta))}.</>}</p>
+          <Link href={dashboardHref("/usage", filters)}>Investigate usage trends <span aria-hidden="true">→</span></Link>
+        </article>
+        <article>
+          <h3>Cost concentration</h3>
+          <p>{share == null
+            ? "Serving cost share is unavailable."
+            : filters.plan
+              ? <><strong>{usd.format(current.servingCost)}</strong> in serving cost on {leadingPlan.name}.</>
+              : <><strong>{leadingPlan.name}</strong> accounted for <strong>{share}%</strong> of serving cost.</>}</p>
+          <Link href={dashboardHref("/revenue", { ...filters, plan: filters.plan || leadingPlan?.id })}>Inspect plan economics <span aria-hidden="true">→</span></Link>
+        </article>
+        <article>
+          <h3>Allowance pressure</h3>
+          <p>{reach == null ? "No active AI users in this selection." : <><strong>{reach.toFixed(1)}%</strong> of active AI users reached an allowance.</>}</p>
+          <Link href={dashboardHref("/allowances", filters)}>Compare allowance reach <span aria-hidden="true">→</span></Link>
+        </article>
+      </div>
     </section>
   );
 }
@@ -152,6 +171,7 @@ export default function Overview({ rows, section, initialFilters, conversion, de
     plans: [...new Map(rows.map(row => [row.planId, row.planName]))],
     segments: [...new Set(rows.map(row => row.segment))].sort(),
   }), [rows]);
+  const [comparison, setComparison] = useState("previous");
   const [filters, setFilters] = useState(() => ({
     month: reportingMonths.includes(initialFilters.month) ? initialFilters.month
       : section.id === "conversion" ? conversion?.rows.findLast(row => row.complete)?.month ?? reportingMonths.at(-1)
@@ -160,20 +180,26 @@ export default function Overview({ rows, section, initialFilters, conversion, de
     segment: segments.includes(initialFilters.segment) ? initialFilters.segment : "",
   }));
   const { month, plan, segment } = filters;
-  function changeFilter(name, value) {
-    const next = { ...filters, [name]: value };
+  function updateFilters(next) {
     setFilters(next);
     window.history.replaceState(null, "", dashboardHref(section.href, next) + (demo ? "&demo=1" : ""));
+  }
+  function changeFilter(name, value) {
+    updateFilters({ ...filters, [name]: value });
   }
   const months = useMemo(() => reportByMonth(rows, plan, segment), [rows, plan, segment]);
   const current = months.find(row => row.month === month);
   const prior = months.find(row => row.month === previousMonth(month));
+  const baseline = comparison === "three-month" ? priorThreeMonths(months, month) : prior;
+  const comparisonLabel = comparison === "three-month" ? "previous 3-month average" : "prior month";
   const isConversion = section.id === "conversion";
+  const resetMonth = isConversion ? conversion?.rows.findLast(row => row.complete)?.month ?? reportingMonths.at(-1) : reportingMonths.at(-1);
   const scopeKey = JSON.stringify([month, plan, segment]);
   const chartProps = { months, month, selectMonth: value => changeFilter("month", value) };
 
   return (
     <>
+      <a href="#dashboard-filters" className="dashboard-skip">Skip to dashboard filters</a>
       <nav className="dashboard-nav" aria-label="Dashboard pages">
         {sections.map(page => {
           // The newest reporting month may still be collecting conversion outcomes.
@@ -188,8 +214,8 @@ export default function Overview({ rows, section, initialFilters, conversion, de
         <h1 id="title">{section.title}</h1>
         <p>{section.description}</p>
       </section>
-      <div className="period">
-        <p><strong>Dataset window</strong> <span>{monthName.format(new Date(reportingMonths[0]))} – {monthName.format(new Date(reportingMonths.at(-1)))}</span></p>
+      <div className="period" id="dashboard-filters" tabIndex={-1}>
+        <p><strong>Data through</strong> <span>{monthName.format(new Date(reportingMonths.at(-1)))} · Monthly synthetic snapshot</span></p>
         <div className="filters">
           <label>{isConversion ? "Signup cohort" : "Reporting month"} <select value={month} onChange={event => changeFilter("month", event.target.value)}>
             {[...reportingMonths].reverse().map(value => <option key={value} value={value}>{monthName.format(new Date(value))}</option>)}
@@ -204,20 +230,32 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           </select></label>
         </div>
       </div>
-      {!isConversion && section.id !== "actions" && !current && <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
+      <div className="scope-bar">
+        <p role="status"><strong>Showing</strong> {monthName.format(new Date(month))} · {!isConversion && <>{plans.find(([id]) => id === plan)?.[1] ?? "All plans"} · </>}{segment ? segmentLabel(segment) : "All segments"}</p>
+        <button type="button" className="reset-filters" onClick={() => updateFilters({ month: resetMonth, plan: "", segment: "" })}>Reset filters</button>
+      </div>
+      {!isConversion && section.id !== "actions" && !current && <div className="filter-empty" role="status"><h2>No data for this selection</h2><p>Choose another plan or customer segment, or reset the filters.</p></div>}
       {section.id === "overview" && current && <>
+        <div className="kpi-controls">
+          <h2>Monthly performance</h2>
+          <label>Compare KPIs with <select value={comparison} onChange={event => setComparison(event.target.value)}>
+            <option value="previous">Prior month</option><option value="three-month">Previous 3-month average</option>
+          </select></label>
+        </div>
+        {comparison === "three-month" && !baseline && <p className="baseline-note">Three consecutive prior months are required for this comparison.</p>}
         <section className="metrics" aria-label="Key metrics">
-          <Metric label="Month-end MRR" value={current.mrr} previous={prior?.mrr} format={usd.format} />
-          <Metric label="Est. subscription revenue" value={current.revenue} previous={prior?.revenue} format={usd.format} />
-          <Metric label="Est. AI serving cost" value={current.servingCost} previous={prior?.servingCost} format={usd.format} lowerIsBetter />
-          <Metric label="Contribution margin (%)" value={current.margin} previous={prior?.margin} format={value => value.toFixed(2) + "%"} points>
+          <Metric label="Month-end MRR" value={current.mrr} previous={baseline?.mrr} comparisonLabel={comparisonLabel} format={usd.format} />
+          <Metric label="Est. AI serving cost" value={current.servingCost} previous={baseline?.servingCost} comparisonLabel={comparisonLabel} format={usd.format} lowerIsBetter />
+          <Metric label="Contribution margin (%)" value={current.margin} previous={baseline?.margin} comparisonLabel={comparisonLabel} format={percentage} points>
             <MarginExplanation key={scopeKey} filters={filters} />
           </Metric>
-          <Metric label="Monthly active AI users" value={current.activeUsers} previous={prior?.activeUsers} format={count.format} />
+          <Metric label="Monthly active AI users" value={current.activeUsers} previous={baseline?.activeUsers} comparisonLabel={comparisonLabel} format={count.format} />
+          <Metric label="Allowance reach" value={current.activeUsers ? 100 * current.allowanceAccounts / current.activeUsers : null}
+            previous={baseline?.allowanceReach} comparisonLabel={comparisonLabel} format={percentage} points lowerIsBetter />
         </section>
         <div className="analysis">
           <MonthlyChart {...chartProps} title="Subscription revenue and AI serving cost" currency series={economicsSeries} />
-          <MonthlyBrief current={current} prior={prior} />
+          <DecisionBrief current={current} prior={prior} filters={filters} />
         </div>
       </>}
       {section.id === "revenue" && current && <>
@@ -255,6 +293,7 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           <div><dt>Monthly active AI users</dt><dd>Accounts with at least one AI request during the month.</dd></div>
           <div><dt>Allowance encounters</dt><dd>Sum of recorded allowance-reached events. An account can have multiple encounters.</dd></div>
           <div><dt>Allowance reach rate</dt><dd>Share of accounts with at least one AI request that also reached an allowance during the month. One account is counted once.</dd></div>
+          <div><dt>Comparison periods</dt><dd>Adjacent calendar months use the same plan and segment. The optional benchmark takes the simple average of the three consecutive previous months. An unavailable period or undefined metric leaves the comparison blank. The source is a fixed monthly snapshot.</dd></div>
           <div><dt>Source</dt><dd>Monthly aggregates from the existing Supabase analytics views. All figures use synthetic data.</dd></div>
         </dl>
       </details>}

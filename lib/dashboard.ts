@@ -61,6 +61,7 @@ function snapshot({ revenueCents, servingCostCents, mrrCents, mrrAddedCents, mrr
   }
   return {
     ...counts,
+    allowanceReach: counts.activeUsers > 0 ? 100 * counts.allowanceAccounts / counts.activeUsers : null,
     revenue: revenueCents / 100,
     servingCost: servingCostCents / 100,
     contribution: contributionCents / 100,
@@ -116,4 +117,25 @@ export function previousMonth(month: string) {
 
 export function segmentLabel(segment: string) {
   return segment.replaceAll("_", " ").replace(/^./, character => character.toUpperCase());
+}
+
+export function priorThreeMonths(reports: MonthReport[], month: string) {
+  const first = previousMonth(month);
+  const second = previousMonth(first);
+  const third = previousMonth(second);
+  const earlier = [first, second, third].map(date => reports.find(report => report.month === date));
+  if (earlier.some(report => !report)) return undefined;
+
+  function average(metric: "mrr" | "servingCost" | "margin" | "activeUsers" | "allowanceReach") {
+    const values = earlier.flatMap(report => report?.[metric] ?? []);
+    return values.length === 3 ? values.reduce((sum, value) => sum + value, 0) / 3 : null;
+  }
+
+  return {
+    mrr: average("mrr"),
+    servingCost: average("servingCost"),
+    margin: average("margin"),
+    activeUsers: average("activeUsers"),
+    allowanceReach: average("allowanceReach"),
+  };
 }

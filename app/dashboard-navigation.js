@@ -1,5 +1,5 @@
 export const sections = [
-  { id: "overview", href: "/", label: "Overview", title: "Executive overview", description: "See how subscriber revenue, AI serving cost, and usage changed." },
+  { id: "overview", href: "/", label: "Overview", title: "Executive overview", description: "Review recurring revenue, serving cost, and engagement to decide where to investigate." },
   { id: "revenue", href: "/revenue", label: "Revenue", title: "Revenue & contribution", description: "Track recurring revenue movement and compare contribution across subscription plans." },
   { id: "usage", href: "/usage", label: "Usage & costs", title: "AI usage & costs", description: "Follow active-user trends and see which models account for serving costs." },
   { id: "allowances", href: "/allowances", label: "Allowances", title: "Usage allowances", description: "See how many active users reach an allowance and how often they see an upgrade prompt." },

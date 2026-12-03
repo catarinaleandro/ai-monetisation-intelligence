@@ -328,3 +328,27 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
 .conversion-incomplete { margin-bottom: 1rem; border: var(--rule); }
 .conversion button { color: var(--blue); background: var(--white); border: var(--rule); padding: .4rem .65rem; cursor: pointer; font: inherit; }
 .conversion button:hover, .conversion button[aria-pressed="true"] { background: var(--ice); }
+
+.dashboard-skip { position: absolute; left: 1rem; top: 1rem; z-index: 10; background: var(--white); color: var(--blue); padding: .65rem 1rem; transform: translateY(-200%); }
+.dashboard-skip:focus { transform: none; }
+.scope-bar, .kpi-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .65rem 0; }
+.scope-bar { border-bottom: var(--rule); color: var(--muted); font-size: .875rem; }
+.scope-bar strong { color: var(--ink); }
+.kpi-controls { margin-top: .5rem; }
+.kpi-controls h2 { font-size: 1.125rem; }
+.kpi-controls label { display: flex; align-items: center; gap: .4rem .65rem; flex-wrap: wrap; color: var(--muted); }
+.reset-filters, .kpi-controls select { min-height: 38px; border: var(--rule); background: var(--white); color: var(--blue); padding: .35rem .6rem; font: inherit; cursor: pointer; }
+.baseline-note { color: var(--muted); font-size: .9rem; }
+.decision-list { display: grid; gap: .75rem; margin-top: 1rem; }
+.decision-list article { border-top: var(--rule); padding-top: .65rem; }
+.decision-list h3 { font-size: 1rem; }
+.decision-list p { margin: .2rem 0 .3rem; color: var(--muted); }
+.decision-list a { color: var(--blue); font-weight: 600; }
+.chart-data { margin-top: .5rem; font-size: .875rem; }
+.chart-data summary { cursor: pointer; padding: .4rem 0; width: fit-content; }
+.chart-data summary:focus-visible { outline-color: var(--white); }
+.chart-data table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.chart-data caption { text-align: left; margin: .5rem 0; }
+.chart-data th, .chart-data td { text-align: right; padding: .35rem .3rem; border-bottom: 1px solid var(--chart-rule); }
+.chart-data th:first-child { text-align: left; }
+.unavailable h1 { font: 400 clamp(32px, 4vw, 48px)/1 var(--font-display); }
