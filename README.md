@@ -58,3 +58,7 @@ Set these server-side Vercel variables for Production and redeploy after adding 
 - `RESEND_FROM_EMAIL` (optional): a sender under a verified Resend domain. Leave it unset to use `onboarding@resend.dev`.
 
 The form asks for the recipient explicitly. The server permits only the configured address, validates the send passphrase and supplies a stable Resend idempotency key for the exact reviewed message. Use the provider dashboard and the recipient inbox to verify acceptance and receipt separately. Do not share credentials in coursework screenshots.
+
+## Session 3 action workflows
+
+Usage & costs also includes a scoped Supabase routing assumption, a reviewed Trello task and a reviewed GitHub issue. See the [setup, checkpoint drafts and evidence guide](docs/session-3-actions.md). Each action requires explicit review. The synthetic serving-cost observations remain read-only.

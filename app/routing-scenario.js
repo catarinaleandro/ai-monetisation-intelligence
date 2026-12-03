@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { estimateRoutingScenario } from "../lib/routing-scenario";
 import styles from "./routing-scenario.module.css";
+import { ScenarioWriteback } from "./session3-actions";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const count = new Intl.NumberFormat("en-US");
 
-export default function RoutingScenario({ current }) {
+export default function RoutingScenario({ current, filters }) {
   const models = current.models.filter(model => model.requests > 0);
   const [sourceId, setSourceId] = useState(models[0]?.id);
   const [destinationId, setDestinationId] = useState(models[1]?.id);
@@ -52,5 +53,6 @@ export default function RoutingScenario({ current }) {
       </> : <p>Enter a percentage from 0 to 100 and choose two different models.</p>}
     </div>
     <p>Before a rollout, run a small routing test and measure task success, latency and cost per successful request.</p>
+    <ScenarioWriteback filters={filters} share={share} setShare={setShare} />
   </section>;
 }
