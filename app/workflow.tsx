@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { actionLabels, destinations, activeUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
+import { actionLabels, destinations, activeUserDropThresholdPct, demoActiveUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
 
 type Filters = { month: string; plan: string; segment: string };
 type State = Workflow & { comparison?: ActiveUserComparison };
@@ -23,7 +23,7 @@ async function workflow(payload: object, signal?: AbortSignal): Promise<State> {
   return data;
 }
 
-export default function WorkflowCard({ filters, reviewHref }: { filters: Filters; reviewHref?: string }) {
+export default function WorkflowCard({ filters, reviewHref, demo = false }: { filters: Filters; reviewHref?: string; demo?: boolean }) {
   const [state, setState] = useState<State | null>(null);
   const [reviewer, setReviewer] = useState("");
   const [working, setWorking] = useState(false);
@@ -32,16 +32,17 @@ export default function WorkflowCard({ filters, reviewHref }: { filters: Filters
   const { month, plan, segment } = filters;
   const proposal = state?.proposal;
   const comparison = state?.comparison;
+  const thresholdPct = demo ? demoActiveUserDropThresholdPct : activeUserDropThresholdPct;
 
   useEffect(() => {
     const controller = new AbortController();
-    workflow({ operation: "check", month, plan, segment }, controller.signal)
+    workflow({ operation: "check", month, plan, segment, demo }, controller.signal)
       .then(setState)
       .catch(err => {
         if (!controller.signal.aborted) setError(err.message);
       });
     return () => controller.abort();
-  }, [month, plan, segment, retry]);
+  }, [month, plan, segment, demo, retry]);
 
   async function decide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,7 +53,7 @@ export default function WorkflowCard({ filters, reviewHref }: { filters: Filters
     setWorking(true);
     setError("");
     try {
-      const result = await workflow({ operation: "decide", id: proposal.id, decision, reviewer });
+      const result = await workflow({ operation: "decide", id: proposal.id, decision, reviewer, demo });
       setState({ ...result, comparison });
     } catch (err) {
       setError(err instanceof Error ? err.message : "The decision could not be saved.");
@@ -81,12 +82,12 @@ export default function WorkflowCard({ filters, reviewHref }: { filters: Filters
         <div><h2 id="workflow-title">AI suggestions</h2>
           <p>Review the suggestion before creating a task or opening a data issue.</p></div>
       </div>
-      <p className="workflow-rule"><strong>Review rule</strong> Monthly active AI users drop more than {activeUserDropThresholdPct}% vs prior month</p>
+      <p className="workflow-rule"><strong>Review rule</strong> Monthly active AI users drop more than {thresholdPct}% vs prior month</p>
 
       {!state && !error && <p role="status">Checking monthly active AI users…</p>}
       {state && !comparison?.triggered && <p role="status">{comparison == null
         ? "A comparison needs data for both months and a positive prior-month user count."
-        : `Monthly active AI users did not drop more than ${activeUserDropThresholdPct}%.`}</p>}
+        : `Monthly active AI users did not drop more than ${thresholdPct}%.`}</p>}
       {proposal && <div className="workflow-proposal" aria-labelledby="proposal-title">
         <div className="workflow-proposal-header">
           <h3 id="proposal-title">{proposal.title}</h3>

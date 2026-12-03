@@ -39,3 +39,5 @@ For a new environment, apply the workflow migration, generate a random 32-byte h
 ## Conversion scenario
 
 The Conversion page uses a separate, reproducible simulation of dated Free starts, allowance events, and paid starts through November 2026. Month and segment filter the signup cohorts. The plan filter stays available on the main dashboard pages. The comparison measures first-week allowance exposure and starts of paid plans on days 7–30, excludes earlier paid starts, and suppresses rates for incomplete cohorts. Scenario accounts are excluded from dashboard financial and usage metrics. The data generator gives higher-engagement accounts a greater probability of both reaching an allowance and converting, so the figures illustrate association only.
+
+The Actions page includes an optional 5% demo mode with its own browser inbox and review history. The standard workflow uses a 10% threshold. In the demo, October 2026 Plus / Enterprise and Plus / Small business provide two distinct proposals for review.

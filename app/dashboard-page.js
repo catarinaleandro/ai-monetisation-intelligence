@@ -20,7 +20,7 @@ export default async function DashboardPage({ section, searchParams }) {
         </div>
       </header>
       <main className="shell">
-        {rows?.length ? <Overview key={dashboardHref(section.href, filters)} rows={rows} section={section} initialFilters={filters} conversion={conversion} /> : (
+        {rows?.length ? <Overview key={dashboardHref(section.href, filters)} rows={rows} section={section} initialFilters={filters} conversion={conversion} demo={section.id === "actions" && query?.demo === "1"} /> : (
           <section className="panel unavailable">
             <h2>{rows ? "No reporting months yet" : "Overview temporarily unavailable"}</h2>
             <p>{rows ? "The synthetic dataset returned no monthly results." : "The dashboard could not load the synthetic data from Supabase."}</p>

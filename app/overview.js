@@ -146,7 +146,7 @@ function MonthlyBrief({ current, prior }) {
   );
 }
 
-export default function Overview({ rows, section, initialFilters, conversion }) {
+export default function Overview({ rows, section, initialFilters, conversion, demo }) {
   const { reportingMonths, plans, segments } = useMemo(() => ({
     reportingMonths: [...new Set(rows.map(row => row.month))].sort(),
     plans: [...new Map(rows.map(row => [row.planId, row.planName]))],
@@ -163,7 +163,7 @@ export default function Overview({ rows, section, initialFilters, conversion }) 
   function changeFilter(name, value) {
     const next = { ...filters, [name]: value };
     setFilters(next);
-    window.history.replaceState(null, "", dashboardHref(section.href, next));
+    window.history.replaceState(null, "", dashboardHref(section.href, next) + (demo ? "&demo=1" : ""));
   }
   const months = useMemo(() => reportByMonth(rows, plan, segment), [rows, plan, segment]);
   const current = months.find(row => row.month === month);
@@ -236,7 +236,18 @@ export default function Overview({ rows, section, initialFilters, conversion }) 
         <AllowanceByPlan current={current} />
       </div>}
       {section.id === "overview" && <WorkflowCard key={scopeKey} filters={filters} reviewHref={dashboardHref("/actions", filters)} />}
-      {section.id === "actions" && <WorkflowCard key={scopeKey} filters={filters} />}
+      {section.id === "actions" && <>
+        <div className="workflow-summary">
+          {demo ? <>
+            <div><strong>Demo mode</strong><p>Reviews here use a separate demo inbox.</p></div>
+            <Link href={dashboardHref("/actions", filters)}>Exit demo</Link>
+          </> : <>
+            <p>Try the review workflow with an example from the synthetic dataset.</p>
+            <Link href="/actions?month=2026-10-01&plan=PLUS&segment=enterprise&demo=1">Open 5% demo</Link>
+          </>}
+        </div>
+        <WorkflowCard key={scopeKey + ":" + demo} filters={filters} demo={demo} />
+      </>}
       {isConversion && <Conversion report={conversion} month={month} segment={segment} selectMonth={chartProps.selectMonth} />}
       {!isConversion && current && <AskData filters={filters} />}
       {!isConversion && <details className="definitions">

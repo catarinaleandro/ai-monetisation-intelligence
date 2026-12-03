@@ -2,10 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { previousMonth, reportByMonth, segmentLabel, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
-import { activeUserDropThresholdPct, compareActiveUsers, type Workflow } from "../../../lib/workflow";
+import { activeUserDropThresholdPct, demoActiveUserDropThresholdPct, compareActiveUsers, type Workflow } from "../../../lib/workflow";
 import { proposeAction } from "../../../lib/workflow-model";
 
-const cookieName = "ami-workflow";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])-01$/;
 
@@ -34,6 +33,9 @@ export async function POST(request: Request) {
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== "object") return json({ error: "Invalid workflow request." }, 400);
 
+  const demo = input.demo === true;
+  const cookieName = demo ? "ami-workflow-demo" : "ami-workflow";
+  const thresholdPct = demo ? demoActiveUserDropThresholdPct : activeUserDropThresholdPct;
   const jar = await cookies();
   const existing = jar.get(cookieName)?.value;
   const browser = existing && uuidPattern.test(existing) ? existing : null;
@@ -61,12 +63,12 @@ export async function POST(request: Request) {
     const reports = reportByMonth(rows, plan, segment);
     const current = reports.find(row => row.month === month);
     const prior = reports.find(row => row.month === previousMonth(month));
-    const scopeLabel = [month.slice(0, 7), plan ? current?.plans[0]?.name ?? plan : "All plans",
+    const scopeLabel = [(demo ? "Demo · " : "") + month.slice(0, 7), plan ? current?.plans[0]?.name ?? plan : "All plans",
       segment ? segmentLabel(segment) : "All segments"].join(" · ");
-    const comparison = compareActiveUsers(current?.activeUsers, prior?.activeUsers);
+    const comparison = compareActiveUsers(current?.activeUsers, prior?.activeUsers, thresholdPct);
     const evidence = {
       metric: "Monthly active AI users", month, previousMonth: prior?.month, plan, segment, scopeLabel,
-      synthetic: true, thresholdPct: activeUserDropThresholdPct, comparison,
+      synthetic: true, thresholdPct, comparison,
     };
     const scopeKey = createHash("sha256").update(JSON.stringify(evidence)).digest("hex");
     const workspace = browser ?? randomUUID();
