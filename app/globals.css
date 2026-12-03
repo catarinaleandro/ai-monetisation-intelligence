@@ -352,3 +352,5 @@ footer { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap
 .chart-data th, .chart-data td { text-align: right; padding: .35rem .3rem; border-bottom: 1px solid var(--chart-rule); }
 .chart-data th:first-child { text-align: left; }
 .unavailable h1 { font: 400 clamp(32px, 4vw, 48px)/1 var(--font-display); }
+
+.records-drillthrough { display: inline-block; margin-top: 16px; }

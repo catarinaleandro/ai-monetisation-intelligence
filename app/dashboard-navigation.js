@@ -14,3 +14,12 @@ export function dashboardHref(href, { month, plan, segment }) {
   if (segment) search.set("segment", segment);
   return search.size ? href + "?" + search.toString() : href;
 }
+
+export function recordsHref(filters, options = {}) {
+  const href = dashboardHref("/records", filters);
+  const search = new URLSearchParams(href.split("?")[1]);
+  for (const [key, value] of Object.entries(options)) {
+    if (value) search.set(key, value);
+  }
+  return search.size ? "/records?" + search.toString() : "/records";
+}

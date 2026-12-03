@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { dashboardHref, sections } from "./dashboard-navigation";
+import { dashboardHref, sections, recordsHref } from "./dashboard-navigation";
 import AskData from "./ask-data";
 import Conversion from "./conversion";
 import { AllowanceByPlan, AllowancePressure, ModelCosts, PlanContribution, RevenueMovement } from "./monetisation-detail";
@@ -264,11 +264,15 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           <PlanContribution current={current} />
         </div>
         <PlanTable current={current} />
+        <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "revenue" })} prefetch={false}>Explore account-month records →</Link>
       </>}
-      {section.id === "usage" && current && <div className="dashboard-page-content analysis">
-        <MonthlyChart {...chartProps} title="Monthly active AI users" series={activeUsersSeries} />
-        <ModelCosts current={current} />
-      </div>}
+      {section.id === "usage" && current && <>
+        <div className="dashboard-page-content analysis">
+          <MonthlyChart {...chartProps} title="Monthly active AI users" series={activeUsersSeries} />
+          <ModelCosts current={current} />
+        </div>
+        <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "usage" })} prefetch={false}>Explore account-month records →</Link>
+      </>}
       {section.id === "allowances" && current && <div className="monetisation-detail">
         <AllowancePressure current={current} />
         <AllowanceByPlan current={current} />
