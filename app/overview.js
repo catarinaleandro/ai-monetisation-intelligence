@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import AskData from "./ask-data";
+import MonetisationDetail from "./monetisation-detail";
 import WorkflowCard from "./workflow";
 import MarginExplanation from "./margin-explanation";
 import { marginChange, previousMonth, reportByMonth, segmentLabel } from "../lib/dashboard";
@@ -49,7 +50,7 @@ function EconomicsChart({ months, month, selectMonth }) {
   return (
     <section className="panel chart-panel" aria-labelledby="economics">
       <div className="chart-header">
-        <div><h2 id="economics">Subscription economics</h2><p>Monthly estimates in USD. Select a month to drill in.</p></div>
+        <div><h2 id="economics">Subscription revenue and AI serving cost</h2><p>Monthly estimates in USD. Select a month to drill in.</p></div>
         <div className="legend"><span><i className="revenue" />Revenue</span><span><i className="cost" />Serving cost</span></div>
       </div>
       <div className="plot">
@@ -169,6 +170,7 @@ export default function Overview({ rows }) {
       </div>
       {current ? <>
         <section className="metrics" aria-label="Key metrics">
+          <Metric label="Month-end MRR" value={current.mrr} previous={prior?.mrr} format={usd.format} />
           <Metric label="Est. subscription revenue" value={current.revenue} previous={prior?.revenue} format={usd.format} />
           <Metric label="Est. AI serving cost" value={current.servingCost} previous={prior?.servingCost} format={usd.format} lowerIsBetter />
           <Metric label="Contribution margin (%)" value={current.margin} previous={prior?.margin} format={value => value.toFixed(2) + "%"} points>
@@ -180,6 +182,7 @@ export default function Overview({ rows }) {
           <EconomicsChart months={months} month={month} selectMonth={setMonth} />
           <MonthlyBrief current={current} prior={prior} />
         </div>
+        <MonetisationDetail current={current} prior={prior} />
         <PlanTable current={current} />
       </> : <p className="filter-empty" role="status">No data matches these filters. Choose a different plan or customer segment.</p>}
       <WorkflowCard key={JSON.stringify([month, plan, segment])} filters={{ month, plan, segment }} />
@@ -187,11 +190,13 @@ export default function Overview({ rows }) {
       <details className="definitions">
         <summary>Metric definitions and data source</summary>
         <dl>
-          <div><dt>Estimated subscription revenue</dt><dd>Sum of plan prices for accounts with at least one AI request in the reporting month.</dd></div>
+          <div><dt>Estimated subscription revenue</dt><dd>Plan prices prorated by covered calendar days, regardless of AI usage. Subscription end dates are treated as the first uncovered day.</dd></div>
+          <div><dt>Month-end MRR</dt><dd>Monthly list-price run rate for subscriptions covering the last day of the selected month. This is a synthetic estimate from subscription dates.</dd></div>
           <div><dt>AI serving cost</dt><dd>Model-specific compute units multiplied by synthetic serving rates, summed after rounding each account’s monthly cost to cents.</dd></div>
           <div><dt>Simplified contribution</dt><dd>Estimated revenue less AI serving cost. Contribution margin divides that amount by estimated revenue.</dd></div>
           <div><dt>Monthly active AI users</dt><dd>Accounts with at least one AI request during the month.</dd></div>
           <div><dt>Allowance encounters</dt><dd>Sum of recorded allowance-reached events. An account can have multiple encounters.</dd></div>
+          <div><dt>Allowance reach rate</dt><dd>Share of accounts with at least one AI request that also reached an allowance during the month. One account is counted once.</dd></div>
           <div><dt>Source</dt><dd>Monthly aggregates from the existing Supabase analytics views. All figures use synthetic data.</dd></div>
         </dl>
       </details>

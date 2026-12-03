@@ -1,3 +1,5 @@
+type ModelUsage = { id: string; name: string; requests: number; computeUnits: number; costCents: number };
+
 export type Cohort = {
   month: string;
   planId: string;
@@ -8,15 +10,23 @@ export type Cohort = {
   allowanceEncounters: number;
   revenueCents: number;
   servingCostCents: number;
+  mrrCents: number;
+  paidAccounts: number;
+  mrrAddedCents: number;
+  mrrLostCents: number;
+  allowanceAccounts: number;
+  upgradePrompts: number;
+  models: ModelUsage[];
 };
 
-type Totals = Pick<Cohort, "activeUsers" | "requests" | "allowanceEncounters" | "revenueCents" | "servingCostCents">;
+type Totals = Pick<Cohort, "activeUsers" | "requests" | "allowanceEncounters" | "revenueCents" | "servingCostCents" | "mrrCents" | "paidAccounts" | "mrrAddedCents" | "mrrLostCents" | "allowanceAccounts" | "upgradePrompts">;
 
 type PlanSnapshot = ReturnType<typeof snapshot> & { id: string; name: string };
-export type MonthReport = ReturnType<typeof snapshot> & { month: string; plans: PlanSnapshot[] };
+export type MonthReport = ReturnType<typeof snapshot> & { month: string; plans: PlanSnapshot[]; models: ModelUsage[] };
 
 const totals = (): Totals => ({
   activeUsers: 0, requests: 0, allowanceEncounters: 0, revenueCents: 0, servingCostCents: 0,
+  mrrCents: 0, paidAccounts: 0, mrrAddedCents: 0, mrrLostCents: 0, allowanceAccounts: 0, upgradePrompts: 0,
 });
 
 function add(target: Totals, row: Cohort) {
@@ -25,6 +35,12 @@ function add(target: Totals, row: Cohort) {
   target.allowanceEncounters += row.allowanceEncounters;
   target.revenueCents += row.revenueCents;
   target.servingCostCents += row.servingCostCents;
+  target.mrrCents += row.mrrCents;
+  target.paidAccounts += row.paidAccounts;
+  target.mrrAddedCents += row.mrrAddedCents;
+  target.mrrLostCents += row.mrrLostCents;
+  target.allowanceAccounts += row.allowanceAccounts;
+  target.upgradePrompts += row.upgradePrompts;
 }
 
 export function marginChange(current: number | null, prior: number | null | undefined) {
@@ -33,7 +49,7 @@ export function marginChange(current: number | null, prior: number | null | unde
 }
 
 
-function snapshot({ revenueCents, servingCostCents, ...counts }: Totals) {
+function snapshot({ revenueCents, servingCostCents, mrrCents, mrrAddedCents, mrrLostCents, ...counts }: Totals) {
   const contributionCents = revenueCents - servingCostCents;
   // Round the integer-cent ratio to hundredths of a percentage point, including ties.
   let margin = null;
@@ -49,17 +65,20 @@ function snapshot({ revenueCents, servingCostCents, ...counts }: Totals) {
     servingCost: servingCostCents / 100,
     contribution: contributionCents / 100,
     margin,
+    mrr: mrrCents / 100,
+    mrrAdded: mrrAddedCents / 100,
+    mrrLost: mrrLostCents / 100,
   };
 }
 
 export function reportByMonth(rows: Cohort[], plan: string, segment: string): MonthReport[] {
-  const months = new Map<string, { total: Totals; plans: Map<string, Totals & { id: string; name: string }> }>();
+  const months = new Map<string, { total: Totals; plans: Map<string, Totals & { id: string; name: string }>; models: Map<string, ModelUsage> }>();
 
   for (const row of rows) {
     if ((plan && row.planId !== plan) || (segment && row.segment !== segment)) continue;
     let month = months.get(row.month);
     if (!month) {
-      month = { total: totals(), plans: new Map() };
+      month = { total: totals(), plans: new Map(), models: new Map() };
       months.set(row.month, month);
     }
     let planTotal = month.plans.get(row.planId);
@@ -69,11 +88,22 @@ export function reportByMonth(rows: Cohort[], plan: string, segment: string): Mo
     }
     add(month.total, row);
     add(planTotal, row);
+    for (const model of row.models) {
+      const existing = month.models.get(model.id);
+      if (existing) {
+        existing.requests += model.requests;
+        existing.computeUnits += model.computeUnits;
+        existing.costCents += model.costCents;
+      } else {
+        month.models.set(model.id, { ...model });
+      }
+    }
   }
 
   return [...months.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([month, data]) => ({
     month,
     ...snapshot(data.total),
+    models: [...data.models.values()].sort((left, right) => right.costCents - left.costCents || left.name.localeCompare(right.name)),
     plans: [...data.plans.values()].map(({ id, name, ...metrics }) => ({ id, name, ...snapshot(metrics) })),
   }));
 }

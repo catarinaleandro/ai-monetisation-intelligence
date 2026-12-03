@@ -16,7 +16,7 @@ Run `npm run build` to check the production build.
 
 ## Data and deployment
 
-The existing Supabase project is `itnudfmbpehxglufpqib`. The dashboard reads `public.ai_monetisation_dashboard()` via the Supabase Data API. The function uses the existing `analytics.customer_monthly_metrics` view and returns only month, plan and segment aggregates. It checks that the input records are flagged as synthetic. The original tables, data and views remain intact.
+The existing Supabase project is `itnudfmbpehxglufpqib`. The dashboard reads `public.ai_monetisation_dashboard_v2()` via the Supabase Data API. The function returns month, plan and segment aggregates, including model usage, allowance reach, month-end paid accounts and MRR movement. Revenue is based on subscription coverage and prorated by calendar days, with the end date treated as the first uncovered day. MRR reflects coverage on the last day of the month. Model cost estimates use rounding by model and may differ slightly from the customer-rounded dashboard total. Monthly usage is attributed to the latest plan that started before the next month. It checks that the input records are flagged as synthetic. The original tables, data and views remain intact.
 
 The included migrations record the functions already deployed to this project. A separate development database needs the source tables and views before applying this migration.
 
@@ -28,7 +28,7 @@ Set `GEMINI_API_KEY` as a server-side environment variable in Vercel, or in `.en
 
 ## Ask your data
 
-The chat uses seven synthetic monthly KPIs for the selected plan and segment. It sends the latest question and up to three prior messages alongside the Supabase aggregates. Suggested questions fill the input for review. Configure the server-side `GROQ_API_KEY` to use Groq `openai/gpt-oss-20b`. When it is absent, the chat uses the existing server-side `GEMINI_API_KEY`.
+The chat uses synthetic monthly KPIs for the selected plan and segment. It sends the latest question and up to three prior messages alongside the Supabase aggregates. Suggested questions fill the input for review. Configure the server-side `GROQ_API_KEY` to use Groq `openai/gpt-oss-20b`. When it is absent, the chat uses the existing server-side `GEMINI_API_KEY`.
 
 ## AI suggestions
 
