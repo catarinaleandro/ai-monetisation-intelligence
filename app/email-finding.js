@@ -18,29 +18,29 @@ function snapshot(report) {
 function buildEmailDraft(current, prior, scope, source) {
   let subject = "AI usage and serving costs";
   let opening = "Ahead of our next monetisation review, here is the AI usage and serving cost update for " + scope + ".";
-  let nextStep = "Please check these figures against the reporting baseline and flag anything that needs follow-up.";
+  let nextStep = "There is no prior-month comparison for this selection. Please flag any questions about the reported figures before the review.";
 
-  if (prior) {
+  if (current.requests === 0 || prior?.requests === 0) {
+    subject = "Check reported request volume";
+    opening = "Ahead of our next monetisation review, please check the period with zero reported AI requests for " + scope + ".";
+    nextStep = "Could Analytics confirm whether zero requests reflects actual activity or missing usage data? A month with zero requests has no cost per 1,000 requests.";
+  } else if (prior) {
     const currentCost = Math.round(current.servingCost * 100);
     const priorCost = Math.round(prior.servingCost * 100);
+    nextStep = "Please flag any change in total usage or serving cost that we should discuss at the review.";
     if (currentCost > priorCost && current.requests < prior.requests) {
       subject = "Serving costs rose as requests fell";
       opening = "Ahead of our next monetisation review, I’d like to understand why serving costs rose as AI requests fell for " + scope + ".";
       nextStep = "Could Analytics compare request volume and cost per 1,000 requests by model across both months? Please bring a breakdown of changes in model mix and per-model costs to the review so we can decide whether to test a routing change.";
-    } else if (current.requests > 0 && prior.requests > 0) {
-      const unitCost = Math.round(100000 * current.servingCost / current.requests);
-      const priorUnitCost = Math.round(100000 * prior.servingCost / prior.requests);
-      if (unitCost !== priorUnitCost) {
+    } else {
+      const unitCost = 1000 * current.servingCost / current.requests;
+      const priorUnitCost = 1000 * prior.servingCost / prior.requests;
+      if (dollars.format(unitCost) !== dollars.format(priorUnitCost)) {
         const direction = unitCost > priorUnitCost ? "rose" : "fell";
         subject = "Serving cost per 1,000 requests " + direction;
         opening = "Ahead of our next monetisation review, I’d like to understand why serving cost per 1,000 AI requests " + direction + " for " + scope + ".";
         nextStep = "Could Analytics compare model mix and cost per 1,000 requests by model across both months and share the breakdown at the review?";
       }
-    }
-    if (current.requests === 0 || prior.requests === 0) {
-      nextStep = "Please check the request totals before comparing unit costs. A month with zero requests has no cost per 1,000 requests.";
-    } else if (subject === "AI usage and serving costs") {
-      nextStep = "Please flag any change in total usage or serving cost that we should discuss at the review.";
     }
   }
 
