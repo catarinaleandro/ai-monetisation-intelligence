@@ -15,6 +15,56 @@ function snapshot(report) {
     " active AI users, " + count.format(report.requests) + " AI requests, " + dollars.format(report.servingCost) + " serving cost" + rates + ".";
 }
 
+function buildEmailDraft(current, prior, scope, source) {
+  let subject = "AI usage and serving costs";
+  let opening = "Ahead of our next monetisation review, here is the AI usage and serving cost update for " + scope + ".";
+  let nextStep = "Please check these figures against the reporting baseline and flag anything that needs follow-up.";
+
+  if (prior) {
+    const currentCost = Math.round(current.servingCost * 100);
+    const priorCost = Math.round(prior.servingCost * 100);
+    if (currentCost > priorCost && current.requests < prior.requests) {
+      subject = "Serving costs rose as requests fell";
+      opening = "Ahead of our next monetisation review, I’d like to understand why serving costs rose as AI requests fell for " + scope + ".";
+      nextStep = "Could Analytics compare request volume and cost per 1,000 requests by model across both months? Please bring a breakdown of changes in model mix and per-model costs to the review so we can decide whether to test a routing change.";
+    } else if (current.requests > 0 && prior.requests > 0) {
+      const unitCost = Math.round(100000 * current.servingCost / current.requests);
+      const priorUnitCost = Math.round(100000 * prior.servingCost / prior.requests);
+      if (unitCost !== priorUnitCost) {
+        const direction = unitCost > priorUnitCost ? "rose" : "fell";
+        subject = "Serving cost per 1,000 requests " + direction;
+        opening = "Ahead of our next monetisation review, I’d like to understand why serving cost per 1,000 AI requests " + direction + " for " + scope + ".";
+        nextStep = "Could Analytics compare model mix and cost per 1,000 requests by model across both months and share the breakdown at the review?";
+      }
+    }
+    if (current.requests === 0 || prior.requests === 0) {
+      nextStep = "Please check the request totals before comparing unit costs. A month with zero requests has no cost per 1,000 requests.";
+    } else if (subject === "AI usage and serving costs") {
+      nextStep = "Please flag any change in total usage or serving cost that we should discuss at the review.";
+    }
+  }
+
+  return {
+    subject: subject + " | " + scope,
+    body: [
+      "Hi team,",
+      "",
+      opening,
+      "",
+      snapshot(current),
+      ...(prior ? [snapshot(prior)] : []),
+      "",
+      nextStep,
+      "",
+      "Thanks,",
+      "AI Monetisation",
+      "",
+      "These figures describe the synthetic dashboard dataset.",
+      "Source: " + source,
+    ].join("\n"),
+  };
+}
+
 export default function EmailFinding({ current, prior, filters }) {
   const scope = [
     monthLabel.format(new Date(filters.month)),
@@ -23,7 +73,7 @@ export default function EmailFinding({ current, prior, filters }) {
   ].join(" · ");
   const [isOpen, setIsOpen] = useState(false);
   const [connection, setConnection] = useState("checking");
-  const [subject, setSubject] = useState("Usage and serving cost | " + scope);
+  const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [recipient, setRecipient] = useState("");
   const [passphrase, setPassphrase] = useState("");
@@ -32,15 +82,11 @@ export default function EmailFinding({ current, prior, filters }) {
   const [outcome, setOutcome] = useState("");
 
   async function open() {
-    setBody([
-      scope,
-      "",
-      snapshot(current),
-      ...(prior ? [snapshot(prior)] : []),
-      "",
-      "These figures describe the synthetic dashboard dataset.",
-      "Source: " + new URL(dashboardHref("/usage", filters), window.location.origin),
-    ].join("\n"));
+    const draft = buildEmailDraft(
+      current, prior, scope, new URL(dashboardHref("/usage", filters), window.location.origin),
+    );
+    setSubject(draft.subject);
+    setBody(draft.body);
     setIsOpen(true);
     try {
       const result = await fetch("/api/email-finding", { cache: "no-store" });
