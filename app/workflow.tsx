@@ -61,7 +61,7 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
   }
 
   if (reviewHref) {
-    const message = error ? "The active-user check is temporarily unavailable."
+    const message = comparison?.triggered && !proposal ? "Threshold met. Staff sign-in required to generate a suggestion." : error ? "The active-user check is temporarily unavailable."
       : !state ? "Checking monthly active AI users…"
       : proposal?.status === "pending" ? "A suggestion is ready for review."
       : proposal ? "The suggestion for this selection has been reviewed."
@@ -86,6 +86,7 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
       {state && !comparison?.triggered && <p role="status">{comparison == null
         ? "A comparison needs data for both months and a positive prior-month user count."
         : `Monthly active AI users did not drop more than ${activeUserDropThresholdPct}%.`}</p>}
+      {comparison?.triggered && !proposal && <p>Threshold met. <a href="/staff">Sign in as staff</a> to generate and review an action.</p>}
       {proposal && <div className="workflow-proposal" aria-labelledby="proposal-title">
         <div className="workflow-proposal-header">
           <h3 id="proposal-title">{proposal.title}</h3>
