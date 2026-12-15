@@ -62,3 +62,11 @@ The form asks for the recipient explicitly. The server permits only the configur
 ## Session 3 action workflows
 
 Usage & costs also includes a scoped Supabase routing assumption, a reviewed Trello task and a reviewed GitHub issue. See the [setup, checkpoint drafts and evidence guide](docs/session-3-actions.md). Each action requires explicit review. The synthetic serving-cost observations remain read-only.
+
+## Production security upgrade (staged, not deployed)
+
+The application now requires an invited Supabase Auth member and operation-specific permissions.
+Follow [the production hardening rollout](docs/production-hardening.md) before merging or deploying:
+the matching SQL upgrade, private role assignments, independently scoped credentials, snapshot refresh
+schedule and database/provider tests are mandatory. The earlier anonymous-demo setup above is historical
+and must not be used for this hardened branch.

@@ -1,8 +1,11 @@
+import { redirect } from "next/navigation";
+import { dashboardSession } from "../lib/auth";
 import Overview from "./overview";
 import { dashboardHref } from "./dashboard-navigation";
 import { getDashboard, getConversion } from "../lib/supabase";
 
 export default async function DashboardPage({ section, searchParams }) {
+  if (!await dashboardSession()) redirect("/sign-in");
   const [rows, query, conversion] = await Promise.all([getDashboard(), searchParams,
     section.id === "conversion" ? getConversion() : null]);
   const filters = {
@@ -16,7 +19,7 @@ export default async function DashboardPage({ section, searchParams }) {
       <header className="topbar">
         <div className="shell topbar-inner">
           <a href="/" className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>AI Monetisation Intelligence</a>
-          <span className="badge"><span aria-hidden="true" />Synthetic data</span>
+          <span className="badge"><span aria-hidden="true" />Synthetic data</span><form method="post" action="/api/sign-out"><button type="submit">Sign out</button></form>
         </div>
       </header>
       <main className="shell">

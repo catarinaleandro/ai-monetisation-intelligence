@@ -1,12 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { reportByMonth, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
+import { authenticatedRpc, dashboardSession } from "../../../lib/auth";
+import { exactReceipt } from "../../../lib/action-reconciliation.mjs";
 
 const repository = "catarinaleandro/ai-monetisation-intelligence";
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])-01$/;
 const hash = (value: string) => createHash("sha256").update(value).digest();
 type Scope = { month: string; plan: string; segment: string };
-type Receipt = { reserved?: boolean; url?: string; conflict?: boolean; share?: number; version?: number };
+type Receipt = { reserved?: boolean; url?: string; conflict?: boolean; share?: number; version?: number; state?: string; authorized?: boolean; completed?: boolean };
 
 function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -26,13 +28,9 @@ function allowedByPassphrase(value: unknown) {
 }
 
 async function database(operation: string, payload: object): Promise<Receipt> {
-  const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DASHBOARD_WORKFLOW_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !DASHBOARD_WORKFLOW_KEY) throw new Error("Missing storage configuration");
-  const result = await fetch(new URL("/rest/v1/rpc/ai_monetisation_session3_action", SUPABASE_URL), {
-    method: "POST", headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_key: DASHBOARD_WORKFLOW_KEY, p_operation: operation, p_payload: payload }),
-    cache: "no-store", signal: AbortSignal.timeout(6000),
-  });
+  const key=process.env.ACTION_WRITE_KEY;
+  if (!key) throw new Error("Missing storage configuration");
+  const result=await authenticatedRpc("ai_monetisation_action_secure",{p_key:key,p_operation:operation,p_payload:payload});
   if (!result.ok) throw new Error("Action storage unavailable");
   return result.json();
 }
@@ -74,7 +72,34 @@ function provider(kind: string): Provider | null {
   return null;
 }
 
+async function findPublished(kind:string,settings:Provider,reference:string):Promise<string|null> {
+  if (kind==="github") {
+    const url=new URL("https://api.github.com/search/issues");
+    url.searchParams.set("q","repo:"+repository+" is:issue in:body "+reference);
+    url.searchParams.set("per_page","100");
+    const res=await fetch(url,{headers:settings.headers,cache:"no-store",signal:AbortSignal.timeout(7000)});
+    if (!res.ok) return null;
+    const data=await res.json();
+    return exactReceipt(data?.items,"body","html_url",reference,settings.validUrl);
+  }
+  if (kind==="trello") {
+    const list=process.env.TRELLO_LIST_ID;
+    if (!list || !/^[a-f0-9]{24}$/i.test(list)) return null;
+    const url=new URL("https://api.trello.com/1/lists/"+list+"/cards");
+    url.searchParams.set("filter","all"); url.searchParams.set("fields","desc,url");
+    const res=await fetch(url,{headers:settings.headers,cache:"no-store",signal:AbortSignal.timeout(7000)});
+    if (!res.ok) return null;
+    const data=await res.json();
+    return exactReceipt(data,"desc","url",reference,settings.validUrl);
+  }
+  return null;
+}
+
 export async function GET(request: Request) {
+  const session=await dashboardSession();
+  if (!session) return reply({error:"Sign in to continue."},401);
+  if (session.role!=="operator") return reply({error:"Operator role required."},403);
+  try { await database("authorize",{}); } catch { return reply({error:"Action access unavailable."},503); }
   const q = new URL(request.url).searchParams;
   const kind = q.get("kind") ?? "";
   if (kind === "scenario") {
@@ -99,6 +124,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const origin = new URL(request.url).origin;
   if (request.headers.get("origin") !== origin) return reply({ error: "Review this action in the dashboard." }, 403);
+  const session=await dashboardSession();
+  if (!session) return reply({error:"Sign in to continue."},401);
+  if (session.role!=="operator") return reply({error:"Operator role required."},403);
   const input = await request.json().catch(() => null);
   if (!allowedByPassphrase(input?.passphrase) || input?.confirmed !== true) {
     return reply({ error: "Review the action and enter the Session 3 action passphrase." }, 403);
@@ -109,6 +137,7 @@ export async function POST(request: Request) {
   if (kind !== "scenario" && kind !== "trello" && kind !== "github") return reply({ error: "Choose a valid action." }, 400);
 
   try {
+    await database("authorize",{});
     const rows: Cohort[] | null = await getDashboard();
     const current = rows && reportByMonth(rows, scope.plan, scope.segment).find(row => row.month === scope.month);
     if (!current) return reply({ error: "The selected reported cohort could not be verified." }, 422);
@@ -129,11 +158,21 @@ export async function POST(request: Request) {
     if (!title || title.length > 150 || !details || details.length > 4000) return reply({ error: "Enter a title and description." }, 400);
 
     const marker = hash(JSON.stringify([kind, settings.destination, scope, title, details])).toString("hex");
-    const reference = marker.slice(0, 16);
+    const reference = marker;
     const saved = await database("reserve", { destination: settings.destination, marker });
     if (!saved.reserved) {
-      if (saved.url && settings.validUrl(saved.url)) return reply({ url: saved.url, reference, existing: true });
-      return reply({ error: "This exact action was already attempted. Search the destination for reference " + reference + " before retrying." }, 409);
+      if (saved.state==="completed" && saved.url && settings.validUrl(saved.url)) return reply({url:saved.url,reference,existing:true});
+      if (saved.state==="uncertain") {
+        // Reconcile only positive matches. A missing or delayed provider result never authorizes a duplicate POST.
+        try {
+          const url=await findPublished(kind,settings,reference);
+          if (url) {
+            const completed=await database("finish",{marker,url});
+            if (completed.completed) return reply({url,reference,existing:true});
+          }
+        } catch { /* The persisted receipt stays uncertain. */ }
+      }
+      return reply({error:"Action pending, unconfirmed, or owned by another operator. Retry the same reviewed request to reconcile; do not create a duplicate. Reference "+reference},409);
     }
 
     const params = new URLSearchParams({ month: scope.month, plan: scope.plan, segment: scope.segment });
@@ -152,9 +191,11 @@ export async function POST(request: Request) {
       const info = await result.json();
       const url = typeof info.html_url === "string" ? info.html_url : info.url;
       if (typeof url !== "string" || !settings.validUrl(url)) throw new Error("No valid destination URL was returned");
-      await database("finish", { marker, url });
-      return reply({ url, reference });
+      const completed=await database("finish",{marker,url});
+      if (!completed.completed) throw new Error("Receipt completion not confirmed");
+      return reply({url,reference});
     } catch {
+      try { await database("uncertain",{marker}); } catch { /* Pending reservations age into uncertain. */ }
       return reply({ error: "Creation could not be confirmed. Search the destination for reference " + reference + " before trying again." }, 502);
     }
   } catch {
