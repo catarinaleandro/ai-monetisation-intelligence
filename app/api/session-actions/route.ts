@@ -1,3 +1,4 @@
+import { staffSession } from "../../../lib/staff-auth";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { reportByMonth, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
@@ -25,11 +26,11 @@ function allowedByPassphrase(value: unknown) {
     timingSafeEqual(hash(secret), hash(value));
 }
 
-async function database(operation: string, payload: object): Promise<Receipt> {
+async function database(operation: string, payload: object, token?: string): Promise<Receipt> {
   const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DASHBOARD_WORKFLOW_KEY } = process.env;
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !DASHBOARD_WORKFLOW_KEY) throw new Error("Missing storage configuration");
   const result = await fetch(new URL("/rest/v1/rpc/ai_monetisation_session3_action", SUPABASE_URL), {
-    method: "POST", headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+    method: "POST", headers: { apikey: SUPABASE_PUBLISHABLE_KEY, ...(token ? {Authorization: "Bearer "+token} : {}), "Content-Type": "application/json" },
     body: JSON.stringify({ p_key: DASHBOARD_WORKFLOW_KEY, p_operation: operation, p_payload: payload }),
     cache: "no-store", signal: AbortSignal.timeout(6000),
   });
@@ -99,6 +100,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const origin = new URL(request.url).origin;
   if (request.headers.get("origin") !== origin) return reply({ error: "Review this action in the dashboard." }, 403);
+  const session=await staffSession();
+  if(!session) return reply({error:"Staff sign-in required. Open /staff to sign in."},401);
   const input = await request.json().catch(() => null);
   if (!allowedByPassphrase(input?.passphrase) || input?.confirmed !== true) {
     return reply({ error: "Review the action and enter the Session 3 action passphrase." }, 403);
@@ -118,7 +121,7 @@ export async function POST(request: Request) {
           !Number.isInteger(input.version) || input.version < 0 || reason.length < 10 || reason.length > 500) {
         return reply({ error: "Use a whole percentage from 0 to 100 and explain the change." }, 400);
       }
-      const saved = await database("save", { ...scope, share: input.share, version: input.version, reason });
+      const saved = await database("save", { ...scope, share: input.share, version: input.version, reason }, session.token);
       return saved.conflict ? reply({ error: "That value is unchanged or another save occurred. Load the current value and review again." }, 409) : reply(saved);
     }
 
@@ -130,7 +133,7 @@ export async function POST(request: Request) {
 
     const marker = hash(JSON.stringify([kind, settings.destination, scope, title, details])).toString("hex");
     const reference = marker.slice(0, 16);
-    const saved = await database("reserve", { destination: settings.destination, marker });
+    const saved = await database("reserve", { destination: settings.destination, marker }, session.token);
     if (!saved.reserved) {
       if (saved.url && settings.validUrl(saved.url)) return reply({ url: saved.url, reference, existing: true });
       return reply({ error: "This exact action was already attempted. Search the destination for reference " + reference + " before retrying." }, 409);
@@ -145,14 +148,14 @@ export async function POST(request: Request) {
         body: JSON.stringify(settings.payload(title, body)), signal: AbortSignal.timeout(8000),
       });
       if ([400, 401, 403, 404, 422].includes(result.status)) {
-        await database("reject", { marker });
+        await database("reject", { marker }, session.token);
         return reply({ error: "The provider rejected the request. Check the setup and review the action again." }, 502);
       }
       if (!result.ok) throw new Error("Provider outcome uncertain");
       const info = await result.json();
       const url = typeof info.html_url === "string" ? info.html_url : info.url;
       if (typeof url !== "string" || !settings.validUrl(url)) throw new Error("No valid destination URL was returned");
-      await database("finish", { marker, url });
+      await database("finish", { marker, url }, session.token);
       return reply({ url, reference });
     } catch {
       return reply({ error: "Creation could not be confirmed. Search the destination for reference " + reference + " before trying again." }, 502);

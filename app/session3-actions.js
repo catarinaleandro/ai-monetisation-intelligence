@@ -80,7 +80,7 @@ export function ScenarioWriteback({ filters, share, setShare }) {
   const valid = share !== "" && Number.isInteger(Number(share)) && Number(share) >= 0 && Number(share) <= 100;
   return <section className={styles.scenario} id="save-routing-assumption" aria-labelledby="save-assumption-title">
     <h3 id="save-assumption-title">Save the routing assumption</h3>
-    <p>Destination: synthetic planning settings in Supabase for the selected month, plan and segment.</p>
+    <p>Destination: synthetic planning settings in Supabase for the selected month, plan and segment. <a href="/staff">Staff sign-in</a> is required to save.</p>
     {saved && <p>{saved.version ? "Saved: " + saved.share + "% (version " + saved.version + ")." : "Default: 10%. No assumption has been saved for this scope."}</p>}
     {!open && <button type="button" className="reset-filters" disabled={!saved} onClick={() => setOpen(true)}>Review numeric change</button>}
     {open && saved && <form className="email-review" onSubmit={save}>

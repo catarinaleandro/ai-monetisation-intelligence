@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import { cookies } from "next/headers";
+import { staffSession } from "../../../lib/staff-auth";
+import { createHash } from "node:crypto";
 import { previousMonth, reportByMonth, segmentLabel, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
 import { activeUserDropThresholdPct, compareActiveUsers, type Workflow } from "../../../lib/workflow";
@@ -8,12 +8,12 @@ import { proposeAction } from "../../../lib/workflow-model";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])-01$/;
 
-async function database(browser: string, operation: string, payload: object): Promise<Workflow & { conflict?: boolean }> {
+async function database(browser: string, operation: string, payload: object, token: string): Promise<Workflow & { conflict?: boolean }> {
   const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DASHBOARD_WORKFLOW_KEY } = process.env;
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !DASHBOARD_WORKFLOW_KEY) throw new Error("Workflow configuration missing");
   const response = await fetch(new URL("/rest/v1/rpc/ai_monetisation_workflow", SUPABASE_URL), {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY },
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY, Authorization:"Bearer "+token },
     body: JSON.stringify({ p_key: DASHBOARD_WORKFLOW_KEY, p_browser: browser, p_operation: operation, p_payload: payload }),
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
@@ -28,26 +28,25 @@ function json(data: object, status = 200) {
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return json({ error: "Open the dashboard to review actions." }, 403);
+  if (origin !== new URL(request.url).origin) return json({ error: "Open the dashboard to review actions." }, 403);
 
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== "object") return json({ error: "Invalid workflow request." }, 400);
 
   const demo = input.demo === true;
-  const cookieName = demo ? "ami-workflow-demo" : "ami-workflow";
-  const jar = await cookies();
-  const existing = jar.get(cookieName)?.value;
-  const browser = existing && uuidPattern.test(existing) ? existing : null;
+  const staff=await staffSession();
+  const digest=staff?createHash("md5").update(staff.actor+ (demo?":demo":":live")).digest("hex"):null;
+  const browser=digest?digest.replace(/^(........)(....)(....)(....)(............)$/,"$1-$2-$3-$4-$5"):null;
 
   try {
     if (input.operation === "decide") {
-      const { id, decision, reviewer } = input;
+      const { id, decision } = input;
+      if(!staff) return json({error:"Staff sign-in required. Open /staff."},401);
       if (!browser || typeof id !== "string" || !uuidPattern.test(id) ||
-        (decision !== "approved" && decision !== "rejected") ||
-        typeof reviewer !== "string" || reviewer.trim().length < 2 || reviewer.trim().length > 80) {
-        return json({ error: "Enter a reviewer name and choose a valid action." }, 400);
+        (decision !== "approved" && decision !== "rejected")) {
+        return json({ error: "Choose a valid action." }, 400);
       }
-      const saved = await database(browser, "decide", { id, decision, reviewer: reviewer.trim() });
+      const saved = await database(browser, "decide", { id, decision, reviewer: staff.actor },staff.token);
       return saved.conflict ? json({ error: "This suggestion has already been reviewed. Reload the card." }, 409) : json(saved);
     }
 
@@ -70,15 +69,12 @@ export async function POST(request: Request) {
       synthetic: true, thresholdPct: activeUserDropThresholdPct, comparison,
     };
     const scopeKey = createHash("sha256").update(JSON.stringify(evidence)).digest("hex");
-    const workspace = browser ?? randomUUID();
-    if (!browser) jar.set(cookieName, workspace, {
-      httpOnly: true, secure: new URL(request.url).protocol === "https:", sameSite: "lax", path: "/", maxAge: 30 * 86400,
-    });
-
-    let result = await database(workspace, "read", { scopeKey });
+    if(!staff || !browser) return json({proposal:null,deliveries:[],audit:[],comparison});
+    const workspace=browser;
+    let result=await database(workspace,"read",{scopeKey},staff.token);
     if (comparison?.triggered && !result.proposal) {
       const proposal = await proposeAction(evidence);
-      result = await database(workspace, "propose", { scopeKey, scopeLabel, ...proposal });
+      result = await database(workspace, "propose", { scopeKey, scopeLabel, ...proposal },staff.token);
     }
     return json({ ...result, comparison });
   } catch (error) {
