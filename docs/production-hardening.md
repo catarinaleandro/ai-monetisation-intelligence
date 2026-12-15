@@ -1,3 +1,9 @@
+# Follow-up — public demo decision (15 Dec 2026)
+
+The owner selected public synthetic aggregate reports with separately secured privileged operations. The staged code now implements that distinction; it is not deployed. Public AI-provider calls also require sign-in in the staged release to limit misuse and cost. No live authentication accounts exist yet. The existing demo remains accessible until coordinated rollout. Do not merge or execute the staged full migration until accounts, independent secrets, Cron and acceptance tests are ready.
+
+Additional live changes were applied and verified in the SQL Editor: a unique assessment owner digest, idempotent exact retry, rejection of conflicting retries, routing plan/segment validation, and audit triggers on action receipts. See [supabase/live-safe-followup.sql](../supabase/live-safe-followup.sql). Existing data was not altered. Rollback-only tests for exact retry, conflicting retry and unknown routing plan passed. Verified zero unprotected tables and zero test rows left behind. The audit records legacy actors only when available; authenticated identity and recovery from uncertain provider writes still require the staged rollout.
+
 # Live-safe update — 15 Dec 2026
 
 A limited, non-breaking subset is now deployed to the live database after inspection through the SQL Editor. Full authentication/RPC cutover is still staged and must not be merged yet. The exact applied SQL is recorded in [supabase/live-safe-hardening.sql](../supabase/live-safe-hardening.sql); do not reapply it blindly.
@@ -13,8 +19,7 @@ A limited, non-breaking subset is now deployed to the live database after inspec
 
 # Production hardening — staged rollout (not deployed)
 
-This change deliberately moves the app from anonymous synthetic-demo access to an invite-only
-dashboard. It must be rolled out with the matching SQL, auth configuration and environment
+This change preserves anonymous access to cached synthetic aggregate reports while requiring an invited account and role for private records, approvals, AI-provider calls, routing writes and external actions. It must be rolled out with the matching SQL, auth configuration and environment
 variables. Do not merge into an auto-deploying branch before staging acceptance.
 
 ## Source schema and rollout blockers
@@ -39,7 +44,7 @@ DDL is not committed. Do not create a guessed baseline or overwrite historical d
    not directly against production. If the original schema differs, revise the constraints and tests.
 4. Apply the source-integrity and production-hardening migrations; validate that the private
    `dashboard_workflow`, `raw` and `analytics` schemas are **not** exposed in Data API settings.
-   Confirm legacy RPCs have no anonymous or authenticated grants. The migration initializes a
+   Confirm legacy RPCs have no anonymous or authenticated grants. Only the new aggregate report RPC is callable anonymously. The migration initializes a
    report snapshot; schedule `select dashboard_workflow.refresh_reports();` every five minutes
    via Supabase Cron as the database owner, and alert on errors. Requests refuse snapshots older
    than 30 minutes. The new read RPCs never recompute the full dashboard on request.
@@ -65,7 +70,7 @@ DDL is not committed. Do not create a guessed baseline or overwrite historical d
    permission denied, scope isolation, request quotas, source integrity, snapshots and provider
    failure handling. Run Supabase security/performance advisors, PostgreSQL tests and the production
    build. Do not deploy until these tests pass. Schedule a maintenance window for the SQL/app
-   cutover; the old app intentionally stops working once anonymous grants are revoked.
+   cutover; the old app intentionally stops working once legacy RPC grants are revoked; the replacement public reporting UI must be verified before cutover.
 
 ## Failure recovery
 
@@ -97,7 +102,7 @@ are not part of the committed dashboard and are not included in this release.
 
 - [ ] Reviewed actual schema-only dump and live grants; all tables, views and functions inspected.
 - [ ] Source constraint migration succeeds with reconciled existing data.
-- [ ] No anonymous report, record, approval or action execution.
+- [ ] Anonymous synthetic aggregate report succeeds; anonymous record, approval and action execution fails.
 - [ ] Valid viewer can read report but cannot explore account details or write.
 - [ ] Non-member and revoked session are denied; spoofed reviewer name is ignored.
 - [ ] Two users see only their own proposal records; demo and live remain separate.

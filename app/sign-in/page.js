@@ -7,7 +7,7 @@ export default async function SignIn({ searchParams }) {
   return <main className="shell">
     <section className="panel" style={{maxWidth:460, margin:"10vh auto", padding:"32px"}}>
       <h1>Sign in to AI Monetisation Intelligence</h1>
-      <p>Access is limited to authorized dashboard members.</p>
+      <p>Public reports are available without signing in. Account records, AI requests and privileged actions require an authorized account.</p>
       {failure && <p role="alert">Sign-in unsuccessful. Check your credentials or contact the dashboard administrator.</p>}
       <form method="post" action="/api/sign-in" style={{display:"grid", gap:"12px"}}>
         <label htmlFor="email">Email</label>

@@ -4,7 +4,7 @@
 begin;
 do $$
 begin
-  if has_function_privilege('anon','public.ai_monetisation_report(text)','execute') or
+  if not has_function_privilege('anon','public.ai_monetisation_report(text)','execute') or
      has_function_privilege('anon','public.ai_monetisation_workflow_secure(text,boolean,text,jsonb)','execute') or
      has_function_privilege('anon','public.ai_monetisation_action_secure(text,text,jsonb)','execute') or
      has_function_privilege('anon','public.ai_monetisation_records_secure(date,text,text,text,text,integer,text)','execute') then
@@ -32,9 +32,12 @@ end $$;
 set local role anon;
 do $$
 begin
+  if (public.ai_monetisation_report('dashboard')->>'synthetic') is distinct from 'true' then
+    raise exception 'Anonymous synthetic report unavailable';
+  end if;
   begin
-    perform public.ai_monetisation_report('dashboard');
-    raise exception 'Anonymous report unexpectedly succeeded';
+    perform public.ai_monetisation_records_secure(null,'','','','cost',1,'');
+    raise exception 'Anonymous record access unexpectedly succeeded';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
@@ -43,8 +46,8 @@ select set_config('request.jwt.claims','{}',true);
 do $$
 begin
   begin
-    perform public.ai_monetisation_report('dashboard');
-    raise exception 'Report unexpectedly succeeded without member';
+    perform public.ai_monetisation_records_secure(null,'','','','cost',1,'');
+    raise exception 'Records unexpectedly succeeded without member';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;

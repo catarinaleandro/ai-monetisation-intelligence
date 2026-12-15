@@ -116,7 +116,7 @@ create function dashboard_workflow.get_report(p_report text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;
 begin
-  perform dashboard_workflow.require_member(array['viewer','reviewer','operator','auditor'],'report',60);
+  -- Public synthetic aggregate only; never returns individual accounts.
   if p_report not in ('dashboard','conversion') then raise exception 'Unknown report'; end if;
   select payload || jsonb_build_object('refreshedAt',refreshed_at) into result
     from dashboard_workflow.report_snapshots where report=p_report and refreshed_at>now()-interval '30 minutes';
@@ -415,7 +415,7 @@ revoke all on all tables in schema dashboard_workflow from public, anon, authent
 revoke all on all sequences in schema dashboard_workflow from public, anon, authenticated, service_role;
 revoke all on all functions in schema dashboard_workflow from public, anon, authenticated, service_role;
 revoke all on schema dashboard_workflow from public,anon,authenticated,service_role;
-grant usage on schema dashboard_workflow to authenticated;
+grant usage on schema dashboard_workflow to authenticated, anon;
 grant execute on function dashboard_workflow.access_secure(), dashboard_workflow.get_report(text),
  dashboard_workflow.get_records(date,text,text,text,text,integer,text),
  dashboard_workflow.workflow_secure(text,boolean,text,jsonb),
@@ -428,6 +428,8 @@ grant execute on function public.ai_monetisation_access(), public.ai_monetisatio
  public.ai_monetisation_records_secure(date,text,text,text,text,integer,text),
  public.ai_monetisation_workflow_secure(text,boolean,text,jsonb),
  public.ai_monetisation_action_secure(text,text,jsonb) to authenticated;
+
+grant execute on function dashboard_workflow.get_report(text), public.ai_monetisation_report(text) to anon;
 
 -- Initialize a consistent snapshot; configure the refresh schedule separately.
 select dashboard_workflow.refresh_reports();

@@ -168,7 +168,7 @@ function DecisionBrief({ current, prior, filters }) {
   );
 }
 
-export default function Overview({ rows, section, initialFilters, conversion, demo }) {
+export default function Overview({ rows, section, initialFilters, conversion, demo, role }) {
   const { reportingMonths, plans, segments } = useMemo(() => ({
     reportingMonths: [...new Set(rows.map(row => row.month))].sort(),
     plans: [...new Map(rows.map(row => [row.planId, row.planName]))],
@@ -197,6 +197,8 @@ export default function Overview({ rows, section, initialFilters, conversion, de
   const comparisonLabel = comparison === "three-month" ? "previous 3-month average" : "prior month";
   const isConversion = section.id === "conversion";
   const resetMonth = isConversion ? conversion?.rows.findLast(row => row.complete)?.month ?? reportingMonths.at(-1) : reportingMonths.at(-1);
+  const canReview = ["reviewer","operator"].includes(role);
+  const canOperate = role === "operator";
   const scopeKey = JSON.stringify([month, plan, segment]);
   const chartProps = { months, month, selectMonth: value => changeFilter("month", value) };
 
@@ -250,7 +252,7 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           <Metric label="Month-end MRR" value={current.mrr} previous={baseline?.mrr} comparisonLabel={comparisonLabel} format={usd.format} />
           <Metric label="Est. AI serving cost" value={current.servingCost} previous={baseline?.servingCost} comparisonLabel={comparisonLabel} format={usd.format} lowerIsBetter />
           <Metric label="Contribution margin (%)" value={current.margin} previous={baseline?.margin} comparisonLabel={comparisonLabel} format={percentage} points>
-            <MarginExplanation key={scopeKey} filters={filters} />
+            {role && <MarginExplanation key={scopeKey} filters={filters} />}
           </Metric>
           <Metric label="Monthly active AI users" value={current.activeUsers} previous={baseline?.activeUsers} comparisonLabel={comparisonLabel} format={count.format} />
           <Metric label="Allowance reach" value={current.activeUsers ? 100 * current.allowanceAccounts / current.activeUsers : null}
@@ -267,33 +269,33 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           <PlanContribution current={current} />
         </div>
         <PlanTable current={current} />
-        <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "revenue" })} prefetch={false}>Explore account-month records →</Link>
+        <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "revenue" })} prefetch={false}>Explore account-month records (authorized staff) →</Link>
       </>}
       {section.id === "usage" && current && <>
         <div className="dashboard-page-content analysis">
           <MonthlyChart {...chartProps} title="Monthly active AI users" series={activeUsersSeries} />
           <ModelCosts current={current} />
         </div>
-        <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "usage" })} prefetch={false}>Explore account-month records →</Link>
-        <RoutingScenario key={scopeKey} current={current} filters={filters} />
+        <Link className="reset-filters records-drillthrough" href={recordsHref(filters, { from: "usage" })} prefetch={false}>Explore account-month records (authorized staff) →</Link>
+        {canOperate && <><RoutingScenario key={scopeKey} current={current} filters={filters} />
         <EmailFinding key={scopeKey} current={current} prior={prior} filters={filters} />
         <FollowupReview key={scopeKey + ":trello"} kind="trello" current={current} prior={prior} filters={filters} />
-        <FollowupReview key={scopeKey + ":github"} kind="github" current={current} prior={prior} filters={filters} />
+        <FollowupReview key={scopeKey + ":github"} kind="github" current={current} prior={prior} filters={filters} /></>}
       </>}
       {section.id === "allowances" && current && <div className="monetisation-detail">
         <AllowancePressure current={current} />
         <AllowanceByPlan current={current} />
       </div>}
-      {section.id === "overview" && <WorkflowCard key={scopeKey} filters={filters} reviewHref={dashboardHref("/actions", filters)} />}
+      {section.id === "overview" && canReview && <WorkflowCard key={scopeKey} filters={filters} reviewHref={dashboardHref("/actions", filters)} />}
       {section.id === "actions" && <>
         {demo && <div className="workflow-summary">
           <div><strong>Demo mode</strong><p>Reviews here use a separate demo inbox.</p></div>
           <Link href={dashboardHref("/actions", filters)}>Exit demo</Link>
         </div>}
-        <WorkflowCard key={scopeKey + ":" + demo} filters={filters} demo={demo} />
+        {canReview ? <WorkflowCard key={scopeKey + ":" + demo} filters={filters} demo={demo} /> : <p>Action review requires an authorized reviewer. <Link href="/sign-in">Staff sign in</Link></p>}
       </>}
       {isConversion && <Conversion report={conversion} month={month} segment={segment} selectMonth={chartProps.selectMonth} />}
-      {!isConversion && current && <AskData filters={filters} />}
+      {!isConversion && current && role && <AskData filters={filters} />}
       {!isConversion && <details className="definitions">
         <summary>Metric definitions and data source</summary>
         <dl>

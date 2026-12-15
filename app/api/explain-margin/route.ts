@@ -1,3 +1,4 @@
+import { dashboardSession } from "../../../lib/auth";
 import { unstable_cache } from "next/cache";
 import { marginChange, previousMonth, reportByMonth, segmentLabel, type Cohort, type MonthReport } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
@@ -54,6 +55,7 @@ function period(row: MonthReport | undefined, month: string) {
 }
 
 export async function POST(request: Request) {
+  if (!await dashboardSession()) return Response.json({error:"Staff sign-in required."},{status:401});
   const origin = request.headers.get("origin");
   if (origin && new URL(request.url).origin !== origin) {
     return Response.json({ error: "Open the dashboard to request an explanation." }, { status: 403 });
