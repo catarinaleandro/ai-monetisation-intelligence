@@ -1,3 +1,16 @@
+# Live-safe update — 15 Dec 2026
+
+A limited, non-breaking subset is now deployed to the live database after inspection through the SQL Editor. Full authentication/RPC cutover is still staged and must not be merged yet. The exact applied SQL is recorded in [supabase/live-safe-hardening.sql](../supabase/live-safe-hardening.sql); do not reapply it blindly.
+
+- Enabled RLS on all six raw tables and analytics.dataset_metadata: 15 existing tables protected, zero unprotected in the audited schemas before adding a new RLS-protected audit table.
+- Dashboard v2 and conversion result hashes matched before and after the RLS change; no reporting rows edited.
+- Validated four new date and workflow consistency constraints: monthly usage first day, subscriptions valid interval, routing month first day, proposal status/reviewer/timestamp consistency. Existing data passed validation.
+- Revoked anon/authenticated/PUBLIC execute on the obsolete overview and dashboard v1 RPCs. Five anonymous RPCs remain intentionally available for the currently deployed app: records, conversion, dashboard v2, session3 action and workflow. These are not yet remediated by the coordinated cutover.
+- Added private legacy_change_audit table and triggers for proposal and routing writes. All grant and trigger checks passed; a proposal update was exercised in a rollback-only subtransaction and its audit row was verified then rolled back. The historical reviewer string is not authenticated; authenticated_actor is null for anonymous legacy calls. Prior history is not reconstructed.
+- Source primary/foreign keys and count/price constraints were inspected live and found present. The actual schema dump still needs to be version-controlled. Avoid redundant constraints in the staged integrity migration when adapting it to live schema.
+- At cutover, preserve the legacy audit table and proposal audit trigger; review disabling the redundant legacy routing trigger only after the new authenticated routing audit passes staging tests.
+- The n8n visitor/assessment functions DO exist in the live database even though their code was not on main. Coordinate replacement of these integrations before revoking service-role grants in the full migration.
+
 # Production hardening — staged rollout (not deployed)
 
 This change deliberately moves the app from anonymous synthetic-demo access to an invite-only
