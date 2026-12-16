@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import {quota} from "../../lib/security";
+import { quota, validMonth } from "../../lib/security";
 import Link from "next/link";
 import { dashboardHref, recordsHref } from "../dashboard-navigation";
 import { getAccountRecords } from "../../lib/supabase";
