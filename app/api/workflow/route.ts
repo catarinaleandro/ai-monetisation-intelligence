@@ -72,7 +72,7 @@ export async function POST(request: Request) {
       synthetic: true, thresholdPct: activeUserDropThresholdPct, comparison,
     };
     const scopeKey = createHash("sha256").update(JSON.stringify(evidence)).digest("hex");
-    if(!staff || !browser) return json({proposal:null,deliveries:[],audit:[],comparison});
+    if(!staff || !browser) return json({proposal:null,deliveries:[],audit:[],comparison,staff:false});
     const workspace=browser;
     let result=await database(workspace,"read",{scopeKey},staff.token);
     if (comparison?.triggered && !result.proposal) {
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       const proposal = await proposeAction(evidence);
       result = await database(workspace, "propose", { scopeKey, scopeLabel, ...proposal },staff.token);
     }
-    return json({ ...result, comparison });
+    return json({ ...result, comparison, staff:true });
   } catch (error) {
     console.warn("Dashboard workflow failed:", error instanceof Error ? error.message : "unknown error");
     return json({ error: "The suggestions workflow is temporarily unavailable. Try again." }, 502);
