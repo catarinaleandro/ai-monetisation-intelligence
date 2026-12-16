@@ -1,6 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
 export const STAFF_COOKIE="ami-staff";
+export const RECOVERY_COOKIE="ami-staff-recovery";
+export function tokenCookie(expires:unknown,maxAge=3600) {
+ return {httpOnly:true,secure:true,sameSite:"lax" as const,path:"/",maxAge:Math.min(maxAge,Math.max(1,Number(expires)||3600))};
+}
 export function config() {
   const base=process.env.SUPABASE_URL, key=process.env.SUPABASE_PUBLISHABLE_KEY;
   if(!base || !key || new URL(base).protocol!=="https:") throw new Error("Missing auth configuration");
