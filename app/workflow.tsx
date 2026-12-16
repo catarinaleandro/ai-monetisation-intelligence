@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { actionLabels, destinations, activeUserDropThresholdPct, type ActiveUserComparison, type Decision, type Workflow } from "../lib/workflow";
 
 type Filters = { month: string; plan: string; segment: string };
-type State = Workflow & { comparison?: ActiveUserComparison };
+type State = Workflow & { comparison?: ActiveUserComparison; staff?: boolean };
 
 const count = new Intl.NumberFormat("en-US");
 const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
@@ -52,7 +52,7 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
     setError("");
     try {
       const result = await workflow({ operation: "decide", id: proposal.id, decision, demo });
-      setState({ ...result, comparison });
+      setState({ ...result, comparison, staff:true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "The decision could not be saved.");
     } finally {
@@ -78,7 +78,7 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
     <section className="panel workflow" aria-labelledby="workflow-title">
       <div className="section-heading">
         <div><h2 id="workflow-title">AI suggestions</h2>
-          <p>Review the suggestion before creating a task or opening a data issue. <a href="/staff">Staff sign-in</a> is required to save decisions.</p></div>
+          <p>Review the suggestion before creating a task or opening a data issue. <a href="/staff">Staff sign-in</a> is required to save decisions. {state?.staff && <strong>Verified staff session active.</strong>}</p></div>
       </div>
       <p className="workflow-rule"><strong>Review rule</strong> Monthly active AI users drop more than {activeUserDropThresholdPct}% vs prior month</p>
 
@@ -86,7 +86,8 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
       {state && !comparison?.triggered && <p role="status">{comparison == null
         ? "A comparison needs data for both months and a positive prior-month user count."
         : `Monthly active AI users did not drop more than ${activeUserDropThresholdPct}%.`}</p>}
-      {comparison?.triggered && !proposal && <p>Threshold met. <a href="/staff">Sign in as staff</a> to generate and review an action.</p>}
+      {comparison && !proposal && <p>Previous month: {count.format(comparison.previous)} active users · Current month: {count.format(comparison.current)} · {comparison.dropPct>=0?"Decline":"Growth"}: <strong>{percent.format(Math.abs(comparison.dropPct))}%</strong>.</p>}
+      {comparison?.triggered && !proposal && !state?.staff && <p>Threshold met. <a href="/staff">Sign in as staff</a> to generate and review an action.</p>}
       {proposal && <div className="workflow-proposal" aria-labelledby="proposal-title">
         <div className="workflow-proposal-header">
           <h3 id="proposal-title">{proposal.title}</h3>
@@ -112,7 +113,8 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
         <button className="workflow-secondary" type="button" onClick={() => { setError(""); setRetry(value => value + 1); }}>Reload suggestions</button>
       </div>}
 
-      {state && <div className="workflow-records">
+      {state && !state.staff && <p>Sign in to view your saved action inbox and approval history.</p>}
+      {state?.staff && <div className="workflow-records">
         <section aria-labelledby="workflow-inbox">
           <h3 id="workflow-inbox">Action inbox</h3>
           {!state.deliveries.length && <p>Approved tasks and data issues arrive here.</p>}
