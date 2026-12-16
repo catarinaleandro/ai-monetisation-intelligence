@@ -1,11 +1,13 @@
 import { cookies } from "next/headers";
-import { config,staffActor,STAFF_COOKIE } from "../../../lib/staff-auth";
+import { config,staffActor,STAFF_COOKIE,RECOVERY_COOKIE,tokenCookie } from "../../../lib/staff-auth";
 export async function GET(request:Request) {
- const url=new URL(request.url),jar=await cookies(), verifier=jar.get("ami-staff-pkce")?.value;
+ const url=new URL(request.url),jar=await cookies(), stored=jar.get("ami-staff-pkce")?.value;
  const code=url.searchParams.get("code");
  const redirect=(path:string)=>new Response(null,{status:303,headers:{Location:new URL(path,url.origin).href,"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
  const fail=()=>redirect("/staff?error=1");
- if(!verifier || !code || code.length>512) return fail();
+ const match=stored?.match(/^(login|recover)\.([A-Za-z0-9_-]{43})$/);
+ if(!match || !code || code.length>512)return fail();
+ const [,purpose,verifier]=match;
  jar.set("ami-staff-pkce","",{httpOnly:true,secure:true,sameSite:"lax",path:"/api/staff-callback",maxAge:0});
  try {
   const {base,key}=config();
@@ -13,7 +15,13 @@ export async function GET(request:Request) {
   if(!r.ok)return fail();
   const data=await r.json();
   if(typeof data.access_token!=="string" || !await staffActor(data.access_token))return fail();
-  jar.set(STAFF_COOKIE,data.access_token,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:Math.min(3600,Math.max(1,Number(data.expires_in)||3600))});
-  return redirect("/usage?month=2026-11-01&plan=PLUS&segment=enterprise#save-routing-assumption");
+  if(purpose==="recover"){
+   jar.delete(STAFF_COOKIE);
+   jar.set(RECOVERY_COOKIE,data.access_token,tokenCookie(data.expires_in,600));
+   return redirect("/staff");
+  }
+  jar.set(STAFF_COOKIE,data.access_token,tokenCookie(data.expires_in));
+  jar.delete(RECOVERY_COOKIE);
+  return redirect("/staff");
  }catch{return fail();}
 }
