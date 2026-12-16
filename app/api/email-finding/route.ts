@@ -1,4 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { staffSession } from "../../../lib/staff-auth";
+import { boundedJson, quota, sameOrigin, validMonth, reject } from "../../../lib/security";
+import { createHash } from "node:crypto";
 
 const emailPattern = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 const hash = (value: string) => createHash("sha256").update(value).digest();
@@ -6,32 +8,32 @@ const hash = (value: string) => createHash("sha256").update(value).digest();
 function config() {
   const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
   const recipient = process.env.RESEND_TEST_RECIPIENT?.trim().toLowerCase() ?? "";
-  const passphrase = process.env.EMAIL_SEND_PASSPHRASE ?? "";
   const from = process.env.RESEND_FROM_EMAIL?.trim() || "AI Monetisation Intelligence <onboarding@resend.dev>";
-  return { apiKey, recipient, passphrase, from,
-    configured: Boolean(apiKey && emailPattern.test(recipient) && passphrase.length >= 24) };
+  return { apiKey, recipient, from,
+    configured: Boolean(apiKey && emailPattern.test(recipient)) };
 }
 
 function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export function GET() {
+export async function GET() {
+  if(!await staffSession())return reply({configured:false,error:"Staff sign-in required."},401);
   return reply({ configured: config().configured });
 }
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return reject("Invalid origin.",403);
+  const limited = await quota(request.headers,"staff-action"); if(limited)return limited;
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return reply({ error: "Open the dashboard to review and send the email." }, 403);
   }
+  const session=await staffSession();if(!session)return reply({error:"Staff sign-in required."},401);
   const settings = config();
   if (!settings.configured) return reply({ error: "Email sending has not been configured." }, 503);
 
-  const input = await request.json().catch(() => null);
-  if (typeof input?.passphrase !== "string" || input.passphrase.length > 256 ||
-      !timingSafeEqual(hash(input.passphrase), hash(settings.passphrase))) {
-    return reply({ error: "Check the send passphrase." }, 403);
-  }
+  const input = await boundedJson(request,32768);
+  if(!input)return reply({error:"Invalid request."},400);
 
   const to = typeof input.recipient === "string" ? input.recipient.trim().toLowerCase() : "";
   const subject = typeof input.subject === "string" ? input.subject.trim() : "";

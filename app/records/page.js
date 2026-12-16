@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import {quota} from "../../lib/security";
 import Link from "next/link";
 import { dashboardHref, recordsHref } from "../dashboard-navigation";
 import { getAccountRecords } from "../../lib/supabase";
@@ -48,10 +50,12 @@ function AccountDetail({ entry, selected, month, clearHref }) {
 }
 
 export default async function AccountRecords({ searchParams }) {
+  const limited=await quota(await headers(),"records");
+  if(limited)return <main className="shell"><h1>Account records temporarily unavailable</h1><p>Too many requests or a dependency is unavailable. Try again shortly.</p><Link href="/">Back to dashboard</Link></main>;
   const query = await searchParams;
   const month = text(query?.month, 10);
   const scope = {
-    month: /^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) ? month : "",
+    month: validMonth(month) ? month : "",
     plan: text(query?.plan, 32),
     segment: text(query?.segment, 48),
   };
@@ -59,7 +63,7 @@ export default async function AccountRecords({ searchParams }) {
   const search = text(query?.q, 64);
   const account = text(query?.account, 64);
   const sort = Object.hasOwn(orders, query?.sort) ? query.sort : "cost";
-  const page = Math.min(10000, Math.max(1, Number.parseInt(query?.page, 10) || 1));
+  const page = Math.min(250, Math.max(1, Number.parseInt(query?.page, 10) || 1));
   const data = await getAccountRecords({ ...scope, search, sort, page, account });
   const filters = { ...scope, month: data?.month ?? scope.month };
   const origin = origins[from];

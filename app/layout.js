@@ -11,5 +11,5 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en"><body>{children}<footer style={{textAlign:"center",padding:"16px"}}><a href="/staff">Staff sign-in / sign-out</a></footer></body></html>;
 }

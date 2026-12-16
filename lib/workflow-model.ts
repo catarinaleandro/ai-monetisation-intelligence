@@ -1,3 +1,4 @@
+import "server-only";
 import { actionLabels, type Action } from "./workflow";
 
 const instruction = [
