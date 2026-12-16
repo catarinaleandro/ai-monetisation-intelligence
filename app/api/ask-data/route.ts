@@ -1,3 +1,4 @@
+import { resolveIntent } from "../../../lib/kpi-intent.mjs";
 import { boundedJson, quota, sameOrigin, validMonth, reject } from "../../../lib/security";
 import { reportByMonth, previousMonth, type MonthReport, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
@@ -94,7 +95,7 @@ export async function POST(request: Request) {
     const raw=await askModel(data);
     if(typeof raw!=="string")return reject("Chat is temporarily unavailable.",503);
     let intent;try{intent=JSON.parse(raw);}catch{return reject("Could not classify the question. Try a KPI question.",502);}
-    const answer=verifiedAnswer(intent,reports);
+    const answer=verifiedAnswer(resolveIntent(intent,question,history,month),reports);
     return Response.json({answer},{headers:{"Cache-Control":"no-store"}});
   } catch {
     return Response.json({ error: "Could not answer the question. Try again." }, { status: 502 });
