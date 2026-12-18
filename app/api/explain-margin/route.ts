@@ -1,3 +1,4 @@
+import { recordModelUsage } from "../../../lib/ai-usage.mjs";
 import { boundedJson, quota, sameOrigin, validMonth, reject } from "../../../lib/security";
 import { unstable_cache } from "next/cache";
 import { marginChange, previousMonth, reportByMonth, segmentLabel, type Cohort, type MonthReport } from "../../../lib/dashboard";
@@ -7,6 +8,7 @@ const model = "gemini-3.1-flash-lite";
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])-01$/;
 
 type GeminiResponse = {
+  usageMetadata?: unknown;
   candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
 };
 
@@ -34,12 +36,13 @@ const generateExplanation = unstable_cache(async (facts: string) => {
   }
 
   const data = await response.json() as GeminiResponse;
+  recordModelUsage("explain-margin","gemini",data.usageMetadata);
   const candidate = data.candidates?.[0];
   const explanation = candidate?.content?.parts?.filter(part => !part.thought)
     .map(part => part.text ?? "").join("").trim();
   if (candidate?.finishReason !== "STOP" || !explanation) throw new Error("Gemini response incomplete");
   return explanation;
-}, ["synthetic-contribution-margin", model, "1"], { revalidate: 21600 });
+}, ["synthetic-contribution-margin", model, "2"], { revalidate: 21600 });
 
 function period(row: MonthReport | undefined, month: string) {
   return {

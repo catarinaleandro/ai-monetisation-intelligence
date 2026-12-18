@@ -1,3 +1,4 @@
+import { recordModelUsage } from "../../../lib/ai-usage.mjs";
 import { resolveIntent } from "../../../lib/kpi-intent.mjs";
 import { boundedJson, quota, sameOrigin, validMonth, reject } from "../../../lib/security";
 import { reportByMonth, previousMonth, type MonthReport, type Cohort } from "../../../lib/dashboard";
@@ -6,7 +7,7 @@ import { getDashboard } from "../../../lib/supabase";
 type Turn = { role: "user" | "assistant"; text: string };
 
 const scopeReply = "I can only answer questions about the dashboard KPIs in the selected synthetic dataset.";
-const instructions = "Classify the question about the selected synthetic dashboard scope. Return ONLY a JSON object with metric (margin,revenue,mrr,paidAccounts,servingCost,contribution,activeUsers,requests,allowanceEncounters,allowanceAccounts,upgradePrompts,unsupported), month (reporting month YYYY-MM-01), and compare (boolean). The selected month is default. Use prior user turns only to resolve follow-ups. For a different plan or segment, forecast, unrelated requests, or unsupported questions, return metric unsupported. Do not produce numbers, calculations or prose.";
+const instructions = "Classify the question about the selected synthetic dashboard scope. Return ONLY a JSON object with metric (margin,revenue,mrr,paidAccounts,servingCost,contribution,activeUsers,requests,allowanceEncounters,allowanceAccounts,upgradePrompts,unsupported), month (reporting month YYYY-MM-01), and compare (boolean). The selected month is default. Use prior user turns only to resolve follow-ups. For a different plan or segment, forecast, unrelated requests, or unsupported questions, return metric unsupported. Handle misspellings and multilingual questions. Contribution margin (including margen de contribución and margem de contribuição) means the percentage metric margin, not contribution dollars. If the KPI or period is unclear, return unsupported. Do not produce numbers, calculations or prose.";
 function isTurn(value: unknown): value is Turn {
   if (!value || typeof value !== "object") return false;
   const turn = value as Partial<Turn>;
@@ -33,6 +34,7 @@ async function askModel(data: string) {
     });
     if (!response.ok) throw new Error("Groq returned " + response.status);
     const result = await response.json();
+    recordModelUsage("ask-data","groq",result.usage);
     const choice = result.choices?.[0];
     if (choice?.finish_reason !== "stop") throw new Error("Incomplete Groq answer");
     return choice.message?.content;
@@ -51,6 +53,7 @@ async function askModel(data: string) {
   });
   if (!response.ok) throw new Error("Gemini returned " + response.status);
   const result = await response.json();
+  recordModelUsage("ask-data","gemini",result.usageMetadata);
   const candidate = result.candidates?.[0];
   if (candidate?.finishReason !== "STOP") throw new Error("Incomplete Gemini answer");
   return candidate.content?.parts?.filter((part: { thought?: boolean }) => !part.thought)
