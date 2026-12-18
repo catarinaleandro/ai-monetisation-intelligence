@@ -1,3 +1,4 @@
+import { dashboardSession } from "../../../lib/auth";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 const emailPattern = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -16,7 +17,9 @@ function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export function GET() {
+export async function GET() {
+  const session=await dashboardSession();
+  if (!session || session.role!=="operator") return reply({configured:false},403);
   return reply({ configured: config().configured });
 }
 
@@ -24,6 +27,8 @@ export async function POST(request: Request) {
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return reply({ error: "Open the dashboard to review and send the email." }, 403);
   }
+  const session=await dashboardSession();
+  if (!session || session.role!=="operator") return reply({error:"Operator role required."},403);
   const settings = config();
   if (!settings.configured) return reply({ error: "Email sending has not been configured." }, 503);
 

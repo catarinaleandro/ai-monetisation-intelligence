@@ -25,7 +25,6 @@ async function workflow(payload: object, signal?: AbortSignal): Promise<State> {
 
 export default function WorkflowCard({ filters, reviewHref, demo = false }: { filters: Filters; reviewHref?: string; demo?: boolean }) {
   const [state, setState] = useState<State | null>(null);
-  const [reviewer, setReviewer] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -47,12 +46,12 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
     event.preventDefault();
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const decision = button?.value as Decision | undefined;
-    if (!proposal || working || !reviewer.trim() || (decision !== "approved" && decision !== "rejected")) return;
+    if (!proposal || working || (decision !== "approved" && decision !== "rejected")) return;
 
     setWorking(true);
     setError("");
     try {
-      const result = await workflow({ operation: "decide", id: proposal.id, decision, reviewer, demo });
+      const result = await workflow({ operation: "decide", id: proposal.id, decision, demo });
       setState({ ...result, comparison });
     } catch (err) {
       setError(err instanceof Error ? err.message : "The decision could not be saved.");
@@ -99,14 +98,11 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
         <p><strong>{actionLabels[proposal.action]}</strong> · {destinations[proposal.action]}</p>
         <p className="workflow-draft">{proposal.draft}</p>
         {proposal.status === "pending" && <form className="workflow-review" onSubmit={decide}>
-          <label htmlFor="workflow-reviewer">Reviewer name</label>
           <div className="workflow-controls">
-            <input id="workflow-reviewer" value={reviewer} onChange={event => setReviewer(event.target.value)}
-              minLength={2} maxLength={80} required autoComplete="name" disabled={working} />
             <button type="submit" value="approved" disabled={working}>Approve</button>
             <button type="submit" value="rejected" className="workflow-secondary" disabled={working}>Reject</button>
           </div>
-          <p>Enter your name for the review record.</p>
+          <p>Your authenticated reviewer ID is recorded automatically.</p>
         </form>}
         {proposal.status === "approved" && <p role="status">Approved and delivered to the {destinations[proposal.action].toLowerCase()}.</p>}
         {proposal.status === "rejected" && <p role="status">Rejected. No action was created.</p>}
@@ -133,7 +129,7 @@ export default function WorkflowCard({ filters, reviewHref, demo = false }: { fi
             <p>{item.decided_at && dateTime.format(new Date(item.decided_at))} ET · {item.scope_label}</p>
             <p>{actionLabels[item.action]} · {item.title}</p>
           </article>)}
-          <p>Reviewer names are entered by the reviewer. Records are specific to this browser.</p>
+          <p>Review records are scoped to your authenticated account.</p>
         </section>
       </div>}
     </section>

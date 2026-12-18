@@ -1,3 +1,4 @@
+import { dashboardSession } from "../../../lib/auth";
 import { reportByMonth, segmentLabel, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
 
@@ -68,6 +69,7 @@ async function askModel(data: string) {
 }
 
 export async function POST(request: Request) {
+  if (!await dashboardSession()) return Response.json({error:"Staff sign-in required."},{status:401});
   const origin = request.headers.get("origin");
   if (origin && new URL(request.url).origin !== origin) {
     return Response.json({ error: "Open the dashboard to ask a question." }, { status: 403 });
