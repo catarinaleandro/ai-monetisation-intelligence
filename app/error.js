@@ -1,0 +1,2 @@
+"use client";
+export default function ErrorBoundary({reset}){return <main className="shell"><section className="panel" role="alert"><h1>Dashboard temporarily unavailable</h1><p>A dependency returned an unexpected result. Please retry.</p><button type="button" onClick={reset}>Try again</button><p><a href="/">Return to overview</a></p></section></main>}

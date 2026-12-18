@@ -1,4 +1,7 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { boundedJson, quota, sameOrigin, validMonth, reject } from "../../../lib/security";
+import { exactReceipt } from "../../../lib/action-reconciliation.mjs";
+import { staffSession } from "../../../lib/staff-auth";
+import { createHash } from "node:crypto";
 import { reportByMonth, type Cohort } from "../../../lib/dashboard";
 import { getDashboard } from "../../../lib/supabase";
 
@@ -13,23 +16,18 @@ function reply(body: object, status = 200) {
 }
 
 function scopeFrom(input: Partial<Scope> | null): Scope | null {
-  if (typeof input?.month !== "string" || !monthPattern.test(input.month) ||
+  if (typeof input?.month !== "string" || !validMonth(input.month) ||
       typeof input.plan !== "string" || input.plan.length > 100 ||
       typeof input.segment !== "string" || input.segment.length > 100) return null;
   return { month: input.month, plan: input.plan, segment: input.segment };
 }
 
-function allowedByPassphrase(value: unknown) {
-  const secret = process.env.SESSION3_ACTION_PASSPHRASE ?? "";
-  return secret.length >= 24 && typeof value === "string" && value.length <= 256 &&
-    timingSafeEqual(hash(secret), hash(value));
-}
 
-async function database(operation: string, payload: object): Promise<Receipt> {
+async function database(operation: string, payload: object, token?: string): Promise<Receipt> {
   const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, DASHBOARD_WORKFLOW_KEY } = process.env;
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !DASHBOARD_WORKFLOW_KEY) throw new Error("Missing storage configuration");
   const result = await fetch(new URL("/rest/v1/rpc/ai_monetisation_session3_action", SUPABASE_URL), {
-    method: "POST", headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+    method: "POST", headers: { apikey: SUPABASE_PUBLISHABLE_KEY, ...(token ? {Authorization: "Bearer "+token} : {}), "Content-Type": "application/json" },
     body: JSON.stringify({ p_key: DASHBOARD_WORKFLOW_KEY, p_operation: operation, p_payload: payload }),
     cache: "no-store", signal: AbortSignal.timeout(6000),
   });
@@ -74,13 +72,38 @@ function provider(kind: string): Provider | null {
   return null;
 }
 
+async function findPublished(kind:string,settings:Provider,reference:string):Promise<string|null> {
+  if (kind==="github") {
+    const url=new URL("https://api.github.com/search/issues");
+    url.searchParams.set("q","repo:"+repository+" is:issue in:body "+reference);
+    url.searchParams.set("per_page","100");
+    const res=await fetch(url,{headers:settings.headers,cache:"no-store",signal:AbortSignal.timeout(7000)});
+    if (!res.ok) return null;
+    const data=await res.json();
+    return exactReceipt(data?.items,"body","html_url",reference,settings.validUrl);
+  }
+  if (kind==="trello") {
+    const list=process.env.TRELLO_LIST_ID;
+    if (!list || !/^[a-f0-9]{24}$/i.test(list)) return null;
+    const url=new URL("https://api.trello.com/1/lists/"+list+"/cards");
+    url.searchParams.set("filter","all"); url.searchParams.set("fields","desc,url");
+    const res=await fetch(url,{headers:settings.headers,cache:"no-store",signal:AbortSignal.timeout(7000)});
+    if (!res.ok) return null;
+    const data=await res.json();
+    return exactReceipt(data,"desc","url",reference,settings.validUrl);
+  }
+  return null;
+}
+
 export async function GET(request: Request) {
+  const limited=await quota(request.headers,"staff-action");if(limited)return limited;
+  const session=await staffSession();if(!session)return reply({error:"Staff sign-in required."},401);
   const q = new URL(request.url).searchParams;
   const kind = q.get("kind") ?? "";
   if (kind === "scenario") {
     const scope = scopeFrom({ month: q.get("month") ?? "", plan: q.get("plan") ?? "", segment: q.get("segment") ?? "" });
     if (!scope) return reply({ error: "Choose a valid reporting scope." }, 400);
-    try { return reply(await database("read", scope)); }
+    try { return reply(await database("read", scope,session.token)); }
     catch { return reply({ error: "Saved assumptions could not be loaded." }, 503); }
   }
   if (kind !== "trello" && kind !== "github") return reply({ error: "Choose a valid action." }, 400);
@@ -97,11 +120,15 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return reject("Invalid origin.",403);
+  const limited = await quota(request.headers,"staff-action"); if(limited)return limited;
   const origin = new URL(request.url).origin;
   if (request.headers.get("origin") !== origin) return reply({ error: "Review this action in the dashboard." }, 403);
-  const input = await request.json().catch(() => null);
-  if (!allowedByPassphrase(input?.passphrase) || input?.confirmed !== true) {
-    return reply({ error: "Review the action and enter the Session 3 action passphrase." }, 403);
+  const session=await staffSession();
+  if(!session) return reply({error:"Staff sign-in required. Open /staff to sign in."},401);
+  const input = await boundedJson(request,32768);
+  if (input?.confirmed !== true) {
+    return reply({ error: "Review and confirm the action." }, 403);
   }
   const scope = scopeFrom(input);
   if (!scope) return reply({ error: "Choose a valid reporting scope." }, 400);
@@ -115,10 +142,10 @@ export async function POST(request: Request) {
     if (kind === "scenario") {
       const reason = typeof input.reason === "string" ? input.reason.trim() : "";
       if (!Number.isInteger(input.share) || input.share < 0 || input.share > 100 ||
-          !Number.isInteger(input.version) || input.version < 0 || reason.length < 10 || reason.length > 500) {
+          !Number.isSafeInteger(input.version) || input.version < 0 || input.version > 2147483646 || reason.length < 10 || reason.length > 500) {
         return reply({ error: "Use a whole percentage from 0 to 100 and explain the change." }, 400);
       }
-      const saved = await database("save", { ...scope, share: input.share, version: input.version, reason });
+      const saved = await database("save", { ...scope, share: input.share, version: input.version, reason }, session.token);
       return saved.conflict ? reply({ error: "That value is unchanged or another save occurred. Load the current value and review again." }, 409) : reply(saved);
     }
 
@@ -129,11 +156,15 @@ export async function POST(request: Request) {
     if (!title || title.length > 150 || !details || details.length > 4000) return reply({ error: "Enter a title and description." }, 400);
 
     const marker = hash(JSON.stringify([kind, settings.destination, scope, title, details])).toString("hex");
-    const reference = marker.slice(0, 16);
-    const saved = await database("reserve", { destination: settings.destination, marker });
+    const reference = marker;
+    const saved = await database("reserve", { destination: settings.destination, marker }, session.token);
     if (!saved.reserved) {
       if (saved.url && settings.validUrl(saved.url)) return reply({ url: saved.url, reference, existing: true });
-      return reply({ error: "This exact action was already attempted. Search the destination for reference " + reference + " before retrying." }, 409);
+      try {
+        const url=await findPublished(kind,settings,reference) ?? await findPublished(kind,settings,reference.slice(0,16));
+        if(url){await database("finish",{marker,url},session.token);return reply({url,reference,existing:true});}
+      }catch{/* No confirmed match; never repeat external POST. */}
+      return reply({ error: "This exact action is pending or uncertain. Retry the same reviewed request to reconcile; do not create a duplicate. Reference " + reference },409);
     }
 
     const params = new URLSearchParams({ month: scope.month, plan: scope.plan, segment: scope.segment });
@@ -141,18 +172,18 @@ export async function POST(request: Request) {
     const body = details + "\n\nSource (synthetic data): " + source.href + "\nAction reference: " + reference;
     try {
       const result = await fetch(settings.endpoint, {
-        method: "POST", headers: { ...settings.headers, "Content-Type": "application/json" },
+        method: "POST", headers: { ...settings.headers, "Content-Type": "application/json" }, redirect:"error",
         body: JSON.stringify(settings.payload(title, body)), signal: AbortSignal.timeout(8000),
       });
       if ([400, 401, 403, 404, 422].includes(result.status)) {
-        await database("reject", { marker });
+        await database("reject", { marker }, session.token);
         return reply({ error: "The provider rejected the request. Check the setup and review the action again." }, 502);
       }
       if (!result.ok) throw new Error("Provider outcome uncertain");
       const info = await result.json();
       const url = typeof info.html_url === "string" ? info.html_url : info.url;
       if (typeof url !== "string" || !settings.validUrl(url)) throw new Error("No valid destination URL was returned");
-      await database("finish", { marker, url });
+      await database("finish", { marker, url }, session.token);
       return reply({ url, reference });
     } catch {
       return reply({ error: "Creation could not be confirmed. Search the destination for reference " + reference + " before trying again." }, 502);

@@ -17,13 +17,11 @@ async function requestAction(method, data) {
   return result;
 }
 
-function Approval({ passphrase, setPassphrase, confirmed, setConfirmed, label, disabled }) {
+function Approval({ confirmed, setConfirmed, label, disabled }) {
   return <>
-    <label>Session 3 action passphrase<input type="password" maxLength="256" autoComplete="off" value={passphrase}
-      onChange={event => setPassphrase(event.target.value)} required /></label>
     <label className="email-review-confirm"><input type="checkbox" checked={confirmed}
       onChange={event => setConfirmed(event.target.checked)} /> I reviewed the details and destination</label>
-    <button type="submit" className="reset-filters" disabled={disabled || !confirmed || !passphrase}>{label}</button>
+    <button type="submit" className="reset-filters" disabled={disabled || !confirmed}>{label}</button>
   </>;
 }
 
@@ -33,7 +31,6 @@ export function ScenarioWriteback({ filters, share, setShare }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [passphrase, setPassphrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -68,26 +65,26 @@ export function ScenarioWriteback({ filters, share, setShare }) {
     setNotice("");
     try {
       const result = await requestAction("POST", { kind: "scenario", ...filters,
-        share: Number(share), version: saved.version, reason, confirmed, passphrase });
+        share: Number(share), version: saved.version, reason, confirmed });
       setSaved(result);
       setShare(String(result.share));
       setReason("");
       setNotice("Supabase saved " + result.share + "% (version " + result.version + ").");
     } catch (error) { setNotice(error.message); }
-    finally { setBusy(false); setConfirmed(false); setPassphrase(""); }
+    finally { setBusy(false); setConfirmed(false); }
   }
 
   const valid = share !== "" && Number.isInteger(Number(share)) && Number(share) >= 0 && Number(share) <= 100;
   return <section className={styles.scenario} id="save-routing-assumption" aria-labelledby="save-assumption-title">
     <h3 id="save-assumption-title">Save the routing assumption</h3>
-    <p>Destination: synthetic planning settings in Supabase for the selected month, plan and segment.</p>
+    <p>Destination: synthetic planning settings in Supabase for the selected month, plan and segment. <a href="/staff">Staff sign-in</a> is required to save.</p>
     {saved && <p>{saved.version ? "Saved: " + saved.share + "% (version " + saved.version + ")." : "Default: 10%. No assumption has been saved for this scope."}</p>}
     {!open && <button type="button" className="reset-filters" disabled={!saved} onClick={() => setOpen(true)}>Review numeric change</button>}
     {open && saved && <form className="email-review" onSubmit={save}>
       <p>Current {saved.share}% → Proposed {valid ? share + "%" : "enter a whole percentage"}.</p>
       <label>Reason for change<textarea minLength="10" maxLength="500" required value={reason}
         onChange={event => { setReason(event.target.value); setConfirmed(false); }} /></label>
-      <Approval passphrase={passphrase} setPassphrase={setPassphrase} confirmed={confirmed} setConfirmed={setConfirmed}
+      <Approval confirmed={confirmed} setConfirmed={setConfirmed}
         label="Confirm and save assumption" disabled={busy || !valid || Number(share) === saved.share || reason.trim().length < 10} />
       <button type="button" className="reset-filters" onClick={reload} disabled={busy}>Load current Supabase value</button>
     </form>}
@@ -114,7 +111,6 @@ Observed: total serving cost is ${money.format(current.servingCost)} and the sum
 Expected: each subtotal should reconcile to the headline or the dashboard should explain the basis difference.
 Reproduce: select this scope in Usage & costs and compare Serving cost by model with the headline.
 Hypothesis to test: rounding or different treatment of unallocated costs. The cause is unverified.`);
-  const [passphrase, setPassphrase] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -132,9 +128,9 @@ Hypothesis to test: rounding or different treatment of unallocated costs. The ca
     setBusy(true);
     setNotice("");
     try {
-      setReceipt(await requestAction("POST", { ...filters, kind, title, details, confirmed, passphrase }));
+      setReceipt(await requestAction("POST", { ...filters, kind, title, details, confirmed }));
     } catch (error) { setNotice(error.message); }
-    finally { setBusy(false); setConfirmed(false); setPassphrase(""); }
+    finally { setBusy(false); setConfirmed(false); }
   }
 
   return <section className={"panel detail-panel " + styles.scenario} id={kind + "-finding"} aria-labelledby={kind + "-title"}>
@@ -143,14 +139,14 @@ Hypothesis to test: rounding or different treatment of unallocated costs. The ca
       <p>{scope}</p>
       <p role="status">{!connection ? "Checking destination…" : connection.connected
         ? "Destination: " + connection.destination
-        : (connection.destination ? "Intended destination: " + connection.destination + ". " : "") + "Draft only. The provider connection is not verified."}</p>
+        : (connection.destination ? "Intended destination: " + connection.destination + ". " : "") + "Draft only. Staff sign-in is required to verify the provider connection."}</p>
       <form className="email-review" onSubmit={create}>
         <label>Title<input required maxLength="150" value={title}
           onChange={event => { setTitle(event.target.value); setConfirmed(false); setReceipt(null); }} /></label>
         <label>Description<textarea required rows="8" maxLength="4000" value={details}
           onChange={event => { setDetails(event.target.value); setConfirmed(false); setReceipt(null); }} /></label>
         <p>The submitted description will include a link to this scope and an action reference.</p>
-        {connection?.connected && <Approval passphrase={passphrase} setPassphrase={setPassphrase} confirmed={confirmed}
+        {connection?.connected && <Approval confirmed={confirmed}
           setConfirmed={setConfirmed} label={"Confirm and create " + label} disabled={busy || Boolean(receipt)} />}
       </form>
       {receipt && <p role="status"><a href={receipt.url} target="_blank" rel="noreferrer">Open {label}</a> · Reference {receipt.reference}</p>}

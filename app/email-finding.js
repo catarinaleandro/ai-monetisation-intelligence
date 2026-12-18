@@ -76,7 +76,6 @@ export default function EmailFinding({ current, prior, filters }) {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [recipient, setRecipient] = useState("");
-  const [passphrase, setPassphrase] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState("");
@@ -105,7 +104,7 @@ export default function EmailFinding({ current, prior, filters }) {
     try {
       const result = await fetch("/api/email-finding", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient, subject, body, passphrase, confirmed }),
+        body: JSON.stringify({ recipient, subject, body, confirmed }),
       });
       const data = await result.json();
       if (!result.ok) {
@@ -113,7 +112,6 @@ export default function EmailFinding({ current, prior, filters }) {
         return;
       }
       setOutcome("Resend accepted the email. Message ID: " + data.id + ". Verify receipt in the permitted inbox.");
-      setPassphrase("");
       setConfirmed(false);
     } catch {
       setOutcome("Acceptance could not be confirmed. Check Resend activity before trying again.");
@@ -125,12 +123,12 @@ export default function EmailFinding({ current, prior, filters }) {
   return <section className={"panel detail-panel " + styles.scenario} id="email-finding" aria-labelledby="email-finding-title">
     <h2 id="email-finding-title">Email this finding</h2>
     {!isOpen ? <button type="button" className="reset-filters" onClick={open}>Review contextual email</button> : <>
-      <p>{scope}</p>
+      <p>{scope} · <a href="/staff">Staff sign-in</a></p>
       <p role="status">{{
         checking: "Checking email configuration…",
         configured: "Email settings are present. Delivery can be verified after a reviewed send.",
-        missing: "Draft available. Email sending needs a Resend key, permitted recipient and send passphrase.",
-        unavailable: "Email configuration could not be checked. Reload to try again.",
+        missing: "Draft available. Email sending needs a Resend key and permitted recipient.",
+        unavailable: "Staff sign-in is required to send email.",
       }[connection]}</p>
       <form className="email-review" onSubmit={send}>
         <label>Recipient<input type="email" autoComplete="email" maxLength="254" required value={recipient}
@@ -140,8 +138,6 @@ export default function EmailFinding({ current, prior, filters }) {
         <label>Message<textarea rows="8" maxLength="5000" required value={body}
           onChange={event => { setBody(event.target.value); setConfirmed(false); }} /></label>
         {connection === "configured" && <>
-          <label>Send passphrase<input type="password" autoComplete="off" required value={passphrase}
-            maxLength="256" onChange={event => setPassphrase(event.target.value)} /></label>
           <label className="email-review-confirm"><input type="checkbox" checked={confirmed}
             onChange={event => setConfirmed(event.target.checked)} /> I reviewed the recipient, subject and message</label>
         </>}

@@ -7,6 +7,7 @@ import AskData from "./ask-data";
 import Conversion from "./conversion";
 import { AllowanceByPlan, AllowancePressure, ModelCosts, PlanContribution, RevenueMovement } from "./monetisation-detail";
 import WorkflowCard from "./workflow";
+import SelectionAssessment from "./selection-assessment";
 import MarginExplanation from "./margin-explanation";
 import RoutingScenario from "./routing-scenario";
 import EmailFinding from "./email-finding";
@@ -290,6 +291,9 @@ export default function Overview({ rows, section, initialFilters, conversion, de
           <div><strong>Demo mode</strong><p>Reviews here use a separate demo inbox.</p></div>
           <Link href={dashboardHref("/actions", filters)}>Exit demo</Link>
         </div>}
+        <SelectionAssessment key={scopeKey} month={month}
+          plan={plans.find(([id]) => id === plan)?.[1] ?? null}
+          segment={segment ? segmentLabel(segment) : null} />
         <WorkflowCard key={scopeKey + ":" + demo} filters={filters} demo={demo} />
       </>}
       {isConversion && <Conversion report={conversion} month={month} segment={segment} selectMonth={chartProps.selectMonth} />}

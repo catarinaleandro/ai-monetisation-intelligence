@@ -1,0 +1,19 @@
+.screen {
+  min-height: 100svh;
+  padding: 32px clamp(24px, 7vw, 112px) 80px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--blue-dark);
+  color: var(--white);
+}
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.content { align-self: center; max-width: 950px; padding-block: 54px; }
+.content h1 { font: 400 clamp(64px, 10vw, 144px)/.91 var(--font-display); overflow-wrap: anywhere; margin-bottom: 40px; }
+.form { max-width: 560px; border-top: 1px solid var(--chart-rule); padding-top: 22px; }
+.form label { display: block; margin-bottom: 7px; font-weight: 600; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.controls input { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 18px; padding: 11px 14px; border: 1px solid var(--white); background: var(--paper); color: var(--ink); }
+.button { padding: 11px 20px; background: var(--ice); color: var(--blue-dark); border: 1px solid var(--ice); font-weight: 600; }
+.button:disabled { opacity: .65; }
+.screen :focus-visible { outline-color: var(--white); }
+.form p { margin-top: 10px; color: var(--ice); }
